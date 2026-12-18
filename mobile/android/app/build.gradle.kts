@@ -6,7 +6,7 @@ plugins {
 
 android {
     namespace = "dev.monarchprotocol.monarch_protocol"
-    compileSdk = flutter.compileSdkVersion
+    compileSdk = 37 // Health Connect 14.0.0 requires API 37 at compile time.
     ndkVersion = flutter.ndkVersion
 
     compileOptions {

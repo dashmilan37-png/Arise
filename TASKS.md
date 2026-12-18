@@ -44,3 +44,6 @@
 - [ ] Verify native Android and iOS storage, day rollover, accessibility and no-backup behavior.
 - [ ] Format new source, analyze, build Android APK and smoke-test before commit/push.
 - [ ] Implement reviewed progressive training, persistent wellness data with consent/encryption, camera and wearable adapters. No device or UAT evidence yet.
+
+- [x] Android CI run #3 (commit 21d9c6d): Flutter 3.50.3, dependency resolution, static analysis (zero issues), and all 15 tests passed.
+- [ ] Rebuild after raising compileSdk from 36 to 37 for Health Connect 14.0.0; targetSdk and minSdk remain unchanged. Run #3 failed at AAR metadata check, no APK. Validate the next build and device hardware before claiming completion.
