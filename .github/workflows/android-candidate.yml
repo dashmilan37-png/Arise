@@ -1,0 +1,71 @@
+name: Arise Android candidate build
+on:
+  push:
+    branches:
+      - ci/arise-0.3.0-live-sensors
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Install exact Flutter SDK
+        run: |
+          git init "$RUNNER_TEMP/flutter"
+          git -C "$RUNNER_TEMP/flutter" remote add origin https://github.com/flutter/flutter.git
+          git -C "$RUNNER_TEMP/flutter" fetch --depth 1 origin 493b58a7f990b9f69491a0116208c713946ece77
+          git -C "$RUNNER_TEMP/flutter" checkout --detach FETCH_HEAD
+          git -C "$RUNNER_TEMP/flutter" branch -f stable HEAD
+          git -C "$RUNNER_TEMP/flutter" checkout stable
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+      - name: Verify SDK and prepare Android
+        run: |
+          flutter --version
+          flutter config --no-analytics
+          flutter precache --android
+          flutter doctor -v
+      - name: Resolve dependencies
+        working-directory: mobile
+        run: flutter pub get
+      - name: Analyze
+        working-directory: mobile
+        run: flutter analyze
+      - name: Run tests
+        working-directory: mobile
+        run: flutter test --reporter expanded
+      - name: Build side-by-side Android test APK
+        working-directory: mobile
+        env:
+          ARISE_CI_SIDE_BY_SIDE: 'true'
+        run: |
+          chmod +x android/gradlew
+          flutter build apk --debug
+          mkdir -p ../artifacts
+          cp build/app/outputs/flutter-apk/app-debug.apk ../artifacts/Arise-0.3.0-Sensor-Preview-debug.apk
+          cp pubspec.lock ../artifacts/pubspec.lock
+          sha256sum ../artifacts/Arise-0.3.0-Sensor-Preview-debug.apk > ../artifacts/SHA256.txt
+          AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -1)"
+          test -x "$AAPT"
+          "$AAPT" dump badging ../artifacts/Arise-0.3.0-Sensor-Preview-debug.apk > ../artifacts/APK-info.txt
+          grep -F "package: name='dev.monarchprotocol.monarch_protocol.sensorpreview' versionCode='3' versionName='0.3.0'" ../artifacts/APK-info.txt
+      - name: Upload validated test build
+        uses: actions/upload-artifact@v4
+        with:
+          name: Arise-0.3.0-Sensor-Preview
+          path: artifacts/
+          if-no-files-found: error
+          retention-days: 14

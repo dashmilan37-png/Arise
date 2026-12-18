@@ -1,0 +1,46 @@
+# Development checklist
+
+## Android-first live-device candidate 0.3.0+3
+- [x] Add isolated live-tool routes, camera permission, foreground motion streams, experimental pose-cycle algorithm, and BMI arithmetic from entered measurements (source candidate).
+- [x] Add temporary manually labelled food photo session and read-only Android Health Connect permissions/rationale (source candidate).
+- [x] Add deterministic domain test source for missing landmarks, repetition hysteresis, and BMI arithmetic.
+- [ ] Regenerate dependency lockfile on a provisioned Flutter host; format, analyze and execute all tests.
+- [ ] Build and install a new debug APK; verify permission-denied paths, camera lifecycle, sustained tracking, actual sensor signals, temporary photo cleanup, Health Connect permissions and missing records on Moto G73.
+- [ ] Complete iOS ML Kit resource-bundle setup and device validation; Apple Health remains disabled in this preview.
+- [ ] Validate pose accuracy, data privacy, accessibility, device compatibility and safety before use by real testers. No sensor data may alter rewards until independently reviewed.
+
+## Foundation
+
+- [x] Document product, architecture, security, phases and contributor instructions.
+- [x] Add local FastAPI liveness endpoint, dependency files and ASGI test.
+- [x] Add environment template, ignore sensitive files and stage deny-all Firestore rules.
+- [x] Generate Android and iOS projects and connect the offline Flutter shell.
+- [x] Verify formatting, analysis, unit and widget tests.
+- [ ] Build and smoke test on Android and iOS.
+
+## Future releases
+
+- [ ] Confirm package identifiers, signing, supported OS versions and CI matrix.
+- [ ] Configure Firebase Authentication, Firestore rules and emulator tests, Cloud Functions and FCM.
+- [ ] Implement account lifecycle, consent, export, deletion and offline reconciliation.
+- [ ] Review safety constraints and implement awakening, BMI, training and progression.
+- [ ] Validate camera verification, rep counting, correction and set cancellation on devices.
+- [ ] Validate wearable readings, sleep and recovery with permission and stale-data tests.
+- [ ] Add hydration, calories, food recognition, regional plans and AI voice coaching.
+- [ ] Add animated characters, equipment, dungeons and social play with moderation.
+- [ ] Verify store subscriptions, accessibility, security, privacy and release readiness.
+
+## Offline interface milestone
+
+- [x] Connect splash, sample identity, awakening and System navigation.
+- [x] Preview training, health, nutrition, scanners, scripted chat and RPG screens.
+- [x] Draw seven original rank variants and five event effects with reduced-motion alternatives.
+- [x] Exercise every route at 320 logical pixels and double text size.
+- [ ] Validate final art licenses, screen readers, device performance and motion settings on Android and iOS.
+- [ ] Replace local simulations with reviewed workflows in the release phases above.
+
+## Offline playtest increment (implementation only; verification pending)
+- [ ] Validate new local awakening, daily practice/recovery, once-only bonus, ledger save/restart, rank and erase flow with domain/widget/device tests.
+- [ ] Verify native Android and iOS storage, day rollover, accessibility and no-backup behavior.
+- [ ] Format new source, analyze, build Android APK and smoke-test before commit/push.
+- [ ] Implement reviewed progressive training, persistent wellness data with consent/encryption, camera and wearable adapters. No device or UAT evidence yet.

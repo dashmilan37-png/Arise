@@ -1,0 +1,76 @@
+# Monarch Protocol
+
+> **0.3.0+3 live-device candidate (source only, not compiled or installed).**
+> See [LIVE_DEVICE_CANDIDATE.md](LIVE_DEVICE_CANDIDATE.md) for the implemented
+> opt-in camera, motion, body/BMI, and Android Health Connect paths, build
+> requirements, privacy constraints, and physical-device test gates. The old
+> 0.2.0 playtest and its separate simulation routes are retained.
+
+Offline RPG interface preview for Android and iOS. All player information, quests, health readings, nutrition values, scanner responses, community data and account flows are simulations. The separate FastAPI service is optional.
+
+## Mobile
+
+Generated with Flutter 3.50.3 and Dart 3.14.3. The dev.monarchprotocol organization is provisional. Replace it before store registration. Install stable Flutter with bundled Dart on PATH. Use a configured Android SDK with accepted licenses, JDK and an emulator or device. iOS requires macOS, Xcode, simulator runtimes and any dependency manager requested by Flutter Doctor. Configure signing for physical iPhones.
+
+```sh
+cd mobile
+flutter doctor -v
+flutter pub get
+flutter devices
+flutter run
+```
+
+Run checks from mobile.
+
+```sh
+dart format --output=none --set-exit-if-changed lib test
+flutter analyze
+flutter test
+flutter build apk --debug
+# On macOS
+flutter build ios --simulator
+```
+
+## Local API
+
+Use Python 3.12. Start from the project root in a POSIX shell.
+
+```sh
+cd backend
+python3 -m venv .venv
+. .venv/bin/activate
+python -m pip install -r requirements-dev.txt
+python -m ruff format --check .
+python -m ruff check .
+python -m compileall -q app tests
+python -m unittest discover -v
+python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+```
+
+In another terminal run `curl http://127.0.0.1:8000/healthz`. Expect HTTP 200 and `{"status":"ok"}`. No model or database is contacted.
+
+## Configuration
+
+No variables are required today. Copy .env.example to an ignored .env for future local use. Export trusted values in the shell. Pass only public configuration to Flutter via `--dart-define=AI_BASE_URL="$AI_BASE_URL"` once a client exists. The app does not load environment files. Never put secrets in build defines, assets or source.
+
+Firebase is unconnected. Before enabling it, register owned bundle identifiers in separate development and production projects. Configure FlutterFire for each environment, test Authentication and Firestore against emulators, then add trusted Functions and FCM with platform credentials. The local firebase/firebase.json points to deny-all rules. Do not deploy them over an existing project.
+
+Read PRODUCT_SPEC.md for future behavior, ARCHITECTURE.md for boundaries, SECURITY.md for release constraints and ROADMAP.md and TASKS.md for sequencing.
+
+## Exploring the interface
+
+Use **Enter System** for sample sign-in or registration and an awakening focus, or **Explore as guest** to open the dashboard. Use the menu to reach every module. Open **View attributes** to preview E through SS. Selecting a higher rank shows promotion feedback. Profile settings include reduced motion. OS animation preferences also disable custom effects.
+
+Try recovery on the daily quest, a weekly check-in, claiming the Dawn Cache, and toggling the cosmetic title penalty. These are in-memory previews. Returning to the splash keeps the current demo state. Restarting the app clears it. Scanners use illustrations only. Chat uses local keyword replies. Do not enter personal data.
+
+### Character artwork
+
+Kael is an original procedural placeholder drawn in Flutter in mobile/lib/features/system/presentation/warrior.dart. The geometry, skyline, companions and particle effects are project originals. Flutter supplies the Material icons. No external character artwork is bundled.
+
+For licensed replacements, obtain redistribution and animation rights, record the artist, source, license and permitted territories, and register the approved image files under flutter.assets in mobile/pubspec.yaml. Set characterAssets in warrior.dart to map each Rank to its asset path, for example `Rank.e: 'assets/characters/e.webp'`. Leave unlicensed entries empty. Use centered portraits with safe margins for cover cropping. Verify every rank on phones and tablets with reduced motion enabled and disabled.
+
+## Offline playtest candidate (0.2.0+2; unverified)
+
+A new `/play` route starts a local beginner playtest, using original rank portraits and preserving all old routes as a separate simulation. The daily and bonus ledger is saved with native app-private atomic files; no account, sensors, real health measurements, cloud or dependency additions. Rank is cosmetic. Real integration, exercise safety review and device validation remain required. See BETA_PLAN.md, HANDOFF.md and TESTER_CHECKLIST.md.
+
+On a provisioned Flutter/Android host run `dart format lib test` from mobile, then `./scripts/check_android_beta.sh` from the root. This candidate has not passed those commands. Do not commit generated outputs or use the debug APK for store distribution.

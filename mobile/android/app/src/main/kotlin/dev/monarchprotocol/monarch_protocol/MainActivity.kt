@@ -1,0 +1,42 @@
+package dev.monarchprotocol.monarch_protocol
+
+import android.util.AtomicFile
+import io.flutter.embedding.android.FlutterFragmentActivity
+import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.MethodChannel
+import java.io.File
+
+class MainActivity : FlutterFragmentActivity() {
+    override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
+        super.configureFlutterEngine(flutterEngine)
+        val save = AtomicFile(File(noBackupFilesDir, "monarch-progress.json"))
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "dev.monarchprotocol/progress")
+            .setMethodCallHandler { call, result ->
+                try {
+                    when (call.method) {
+                        "load" -> result.success(if (save.baseFile.exists() || File(save.baseFile.path + ".bak").exists()) save.readFully().toString(Charsets.UTF_8) else null)
+                        "save" -> {
+                            val value = call.arguments as? String ?: throw IllegalArgumentException("Invalid save")
+                            val stream = save.startWrite()
+                            try {
+                                stream.write(value.toByteArray(Charsets.UTF_8))
+                                save.finishWrite(stream)
+                            } catch (e: Exception) {
+                                save.failWrite(stream)
+                                throw e
+                            }
+                            result.success(null)
+                        }
+                        "clear" -> {
+                            save.delete()
+                            if (save.baseFile.exists() || File(save.baseFile.path + ".bak").exists() || File(save.baseFile.path + ".new").exists()) throw IllegalStateException("Delete failed")
+                            result.success(null)
+                        }
+                        else -> result.notImplemented()
+                    }
+                } catch (e: Exception) {
+                    result.error("progress_io", "Local progress storage failed", null)
+                }
+            }
+    }
+}

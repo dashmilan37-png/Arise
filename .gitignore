@@ -1,0 +1,16 @@
+.env*
+!.env.example
+.venv/
+__pycache__/
+*.pyc
+*.pem
+*.p8
+*.jks
+*.keystore
+key.properties
+google-services.json
+GoogleService-Info.plist
+*serviceAccount*.json
+firebase_options.dart
+.firebase/
+*-debug.log
