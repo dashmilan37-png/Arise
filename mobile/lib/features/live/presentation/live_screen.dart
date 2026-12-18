@@ -309,10 +309,17 @@ class _HealthRecordsScreenState extends State<HealthRecordsScreen> with WidgetsB
     if (state == AppLifecycleState.paused || state == AppLifecycleState.hidden || state == AppLifecycleState.detached) {
       // Health Connect may open its own permission activity. Discard existing
       // displayed data on background; only a new explicit read can populate it.
-      if (mounted) setState(() {
-        _record = null;
-        if (_readingRecords) { ++_generation; _busy = false; _readingRecords = false; _status = 'Read interrupted. Select Read latest record again.'; }
-      });
+      if (mounted) {
+        setState(() {
+          _record = null;
+          if (_readingRecords) {
+            ++_generation;
+            _busy = false;
+            _readingRecords = false;
+            _status = 'Read interrupted. Select Read latest record again.';
+          }
+        });
+      }
     }
   }
   Future<void> _read() async {
