@@ -46,4 +46,5 @@
 - [ ] Implement reviewed progressive training, persistent wellness data with consent/encryption, camera and wearable adapters. No device or UAT evidence yet.
 
 - [x] Android CI run #3 (commit 21d9c6d): Flutter 3.50.3, dependency resolution, static analysis (zero issues), and all 15 tests passed.
-- [ ] Rebuild after raising compileSdk from 36 to 37 for Health Connect 14.0.0; targetSdk and minSdk remain unchanged. Run #3 failed at AAR metadata check, no APK. Validate the next build and device hardware before claiming completion.
+- [x] Run #4 retry (commit 444e079): dependency resolution, static analysis (zero issues), and all 15 tests passed. API 37 compile SDK resolved the AAR metadata issue; Android manifest merger then identified that health 14.0.0 requires minimum SDK 26. No APK yet.
+- [ ] Build with compileSdk 37 and minSdk 26; targetSdk remains the Flutter default. Android 14 (API 34) remains supported. Validate the APK and device hardware before claiming completion.

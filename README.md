@@ -10,7 +10,7 @@ Offline RPG interface preview for Android and iOS. All player information, quest
 
 ## Mobile
 
-Generated with Flutter 3.50.3 and Dart 3.14.3. The dev.monarchprotocol organization is provisional. Replace it before store registration. Install stable Flutter with bundled Dart on PATH. Use a configured Android SDK with accepted licenses, JDK and an emulator or device. iOS requires macOS, Xcode, simulator runtimes and any dependency manager requested by Flutter Doctor. Configure signing for physical iPhones.
+Generated with Flutter 3.50.3 and Dart 3.14.3. The dev.monarchprotocol organization is provisional. Replace it before store registration. Install stable Flutter with bundled Dart on PATH. Use a configured Android SDK with accepted licenses, JDK 17 and an emulator or device. The live-sensor candidate requires compile SDK 37 and minimum runtime SDK 26 (Android 8.0) for health 14.0.0; Android 14 and newer remain within its supported runtime range. iOS requires macOS, Xcode, simulator runtimes and any dependency manager requested by Flutter Doctor. Configure signing for physical iPhones.
 
 ```sh
 cd mobile
