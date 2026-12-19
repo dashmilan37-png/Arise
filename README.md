@@ -1,6 +1,6 @@
 # Monarch Protocol
 
-> **0.3.1+4 Health Connect handoff fix (candidate awaiting CI and hardware validation).** The prior 0.3.0+3 Android debug preview was built and installed; see the physical-device evidence and remaining gates below.
+> **0.3.2+5 Health Connect resilience fix (source candidate awaiting CI and hardware validation).** The earlier 0.3.0+3 and 0.3.1+4 Android debug previews were built and installed. The 0.3.1 device check did not complete a Health Connect read; see the physical-device evidence and remaining gates below.
 > See [LIVE_DEVICE_CANDIDATE.md](LIVE_DEVICE_CANDIDATE.md) for the implemented
 > opt-in camera, motion, body/BMI, and Android Health Connect paths, build
 > requirements, privacy constraints, and physical-device test gates. The old

@@ -10,7 +10,9 @@
 - [x] Targeted physical retest: synthetic BMI manual result and clearing, front-camera framing and workout low-confidence handling manually passed; ADB verified camera stop control. Tester clarified both motion cards stopped on request (manual pass).
 - [ ] Diagnose Health Connect status, verify source records when present, and validate permission denial/revocation, full lifecycle and photo cleanup. BMI input automation remains inconclusive; manual observation is not independent verification.
 - [x] Targeted Health Connect diagnosis: READ_STEPS already granted but repeated permission activity returns before foreground; no health record verified.
-- [ ] Verify 0.3.1+4 grant-first foreground handoff fix and new regression tests in CI; install the separate preview, test denied/new/existing grants, and verify record or explicit empty result.
+- [x] Build and install 0.3.1+4 grant-first foreground handoff fix (CI run 50521603148, zero analyzer issues, 22 tests passed). Original and 0.3.0 installations preserved.
+- [ ] Complete the 0.3.1 already-granted cold-launch Health Connect diagnostic. Tester allowed Steps but reported continued loading after the permission dialog; automation inconclusive. No record confirmed.
+- [ ] Build 0.3.2+5 with permission-return recovery, grant recheck, stage-specific deadlines and late-result regression tests. Validate fresh grant, denial, existing grant, explicit timeout, empty and historical records on hardware. No new data access scope.
 - [ ] Complete iOS ML Kit resource-bundle setup and device validation; Apple Health remains disabled in this preview.
 - [ ] Validate pose accuracy, data privacy, accessibility, device compatibility and safety before use by real testers. No sensor data may alter rewards until independently reviewed.
 

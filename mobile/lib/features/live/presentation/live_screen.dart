@@ -302,8 +302,11 @@ class _HealthRecordsScreenState extends State<HealthRecordsScreen> with WidgetsB
   String _status = 'Not connected. Select a record type and request read access.';
   bool _busy = false;
   bool _readingRecords = false;
+  bool _restartRequired = false;
   int _generation = 0;
   Completer<void>? _resumeWaiter;
+  Completer<void>? _permissionReturn;
+  bool _permissionLeftForeground = false;
   bool get _foreground => WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
   @override
   void initState() { super.initState(); WidgetsBinding.instance.addObserver(this); }
@@ -312,9 +315,12 @@ class _HealthRecordsScreenState extends State<HealthRecordsScreen> with WidgetsB
     if (state == AppLifecycleState.resumed) {
       final waiter = _resumeWaiter;
       if (waiter != null && !waiter.isCompleted) waiter.complete();
+      final permission = _permissionReturn;
+      if (_permissionLeftForeground && permission != null && !permission.isCompleted) permission.complete();
       return;
     }
     if (state == AppLifecycleState.inactive || state == AppLifecycleState.paused || state == AppLifecycleState.hidden || state == AppLifecycleState.detached) {
+      if (_permissionReturn != null) _permissionLeftForeground = true;
       // Health Connect may open its own permission activity. Discard existing
       // displayed data on background; only a new explicit read can populate it.
       if (mounted) {
@@ -344,8 +350,28 @@ class _HealthRecordsScreenState extends State<HealthRecordsScreen> with WidgetsB
     }
     return mounted && token == _generation && _foreground;
   }
+  Future<void> _requestReadPermission(HealthDataType type) async {
+    final returned = Completer<void>();
+    _permissionReturn = returned;
+    _permissionLeftForeground = false;
+    try {
+      final callback = _health.requestAuthorization([type], permissions: [HealthDataAccess.READ]).then<void>((_) {});
+      await waitForPermissionHandoff(callback: callback, returnedToForeground: returned.future);
+    } finally {
+      if (identical(_permissionReturn, returned)) {
+        _permissionReturn = null;
+        _permissionLeftForeground = false;
+      }
+    }
+  }
+  void _finishPermissionWait() {
+    final permission = _permissionReturn;
+    if (permission != null && !permission.isCompleted) permission.complete();
+    _permissionReturn = null;
+    _permissionLeftForeground = false;
+  }
   Future<void> _read() async {
-    if (_busy || !Platform.isAndroid || !_foreground) return;
+    if (_busy || _restartRequired || !Platform.isAndroid || !_foreground) return;
     final token = ++_generation;
     final type = _types[_selection]!;
     setState(() { _busy = true; _record = null; _status = 'Checking Health Connect…'; });
@@ -356,12 +382,22 @@ class _HealthRecordsScreenState extends State<HealthRecordsScreen> with WidgetsB
           return _health.isHealthConnectAvailable();
         },
         hasPermission: () async => await _health.hasPermissions([type], permissions: [HealthDataAccess.READ]) == true,
-        requestPermission: () async {
-          await _health.requestAuthorization([type], permissions: [HealthDataAccess.READ]);
-        },
+        requestPermission: () => _requestReadPermission(type),
         waitForForeground: () => _waitForForeground(token),
         isForeground: () => _foreground,
         isCurrent: () => mounted && token == _generation,
+        onStage: (stage) {
+          if (!mounted || token != _generation) return;
+          setState(() {
+            _status = switch (stage) {
+              HealthReadStage.availability => 'Checking Health Connect availability.',
+              HealthReadStage.permissionCheck => 'Checking read permission.',
+              HealthReadStage.permissionRequest => 'Waiting for Android permission response.',
+              HealthReadStage.foreground => 'Waiting for Arise to return to the foreground.',
+              HealthReadStage.recordRead => 'Reading authorized historical records.',
+            };
+          });
+        },
         readRecord: () async {
           _readingRecords = true;
           final now = DateTime.now();
@@ -372,6 +408,7 @@ class _HealthRecordsScreenState extends State<HealthRecordsScreen> with WidgetsB
       if (!mounted || token != _generation) return;
       setState(() {
         _record = result.outcome == HealthReadOutcome.record ? result.value : null;
+        _restartRequired = result.outcome == HealthReadOutcome.timedOut;
         _status = switch (result.outcome) {
           HealthReadOutcome.unavailable => 'Health Connect unavailable on this device.',
           HealthReadOutcome.denied => 'Read permission not granted. No data loaded.',
@@ -379,15 +416,30 @@ class _HealthRecordsScreenState extends State<HealthRecordsScreen> with WidgetsB
           HealthReadOutcome.empty => 'No accessible record in the last seven days. Do not interpret missing data as zero. Health Connect may need time or a compatible source to record activity.',
           HealthReadOutcome.record => 'Historical source record - not live or verified by Arise.',
           HealthReadOutcome.cancelled => 'Read interrupted. No value has been loaded.',
+          HealthReadOutcome.timedOut => 'Health Connect timed out (${_stageName(result.stage)}). No value loaded. Close and relaunch Arise before retrying.',
         };
       });
     } catch (_) {
       if (mounted && token == _generation) setState(() { _record = null; _status = 'Read unavailable or denied. No value has been substituted.'; });
-    } finally { if (mounted && token == _generation) setState(() { _busy = false; _readingRecords = false; }); }
+    } finally {
+      if (mounted && token == _generation) {
+        _finishPermissionWait();
+        setState(() { _busy = false; _readingRecords = false; });
+      }
+    }
   }
+  String _stageName(HealthReadStage? stage) => switch (stage) {
+    HealthReadStage.availability => 'availability',
+    HealthReadStage.permissionCheck => 'permission check',
+    HealthReadStage.permissionRequest => 'permission response',
+    HealthReadStage.foreground => 'foreground return',
+    HealthReadStage.recordRead => 'record read',
+    null => 'unknown stage',
+  };
   @override
   void dispose() {
     ++_generation;
+    _finishPermissionWait();
     final waiter = _resumeWaiter;
     if (waiter != null && !waiter.isCompleted) waiter.complete();
     WidgetsBinding.instance.removeObserver(this);
@@ -400,8 +452,8 @@ class _HealthRecordsScreenState extends State<HealthRecordsScreen> with WidgetsB
     return Scaffold(appBar: AppBar(title: const Text('Health Connect records')), body: ListView(padding: const EdgeInsets.all(20), children: [
       const Text('Optional read-only historical records. A phone alone cannot reliably measure blood pressure or oxygen. A compatible source must first supply those records. No medication, diagnosis, or workout-safety decision is provided.'),
       if (!Platform.isAndroid) const Text('Apple Health integration remains disabled in this Android-first candidate; camera and motion paths are preserved for future iOS device validation.') else ...[
-        DropdownButton<String>(isExpanded: true, value: _selection, items: _types.keys.map((name) => DropdownMenuItem(value: name, child: Text(name))).toList(), onChanged: _busy ? null : (value) => setState(() { if(value != null) _selection = value; _record = null; _status = 'Select Read latest record to request access.'; })),
-        FilledButton(onPressed: _busy ? null : _read, child: Text(_busy ? 'Checking records…' : 'Read latest record')),
+        DropdownButton<String>(isExpanded: true, value: _selection, items: _types.keys.map((name) => DropdownMenuItem(value: name, child: Text(name))).toList(), onChanged: _busy || _restartRequired ? null : (value) => setState(() { if(value != null) _selection = value; _record = null; _status = 'Select Read latest record to request access.'; })),
+        FilledButton(onPressed: _busy || _restartRequired ? null : _read, child: Text(_busy ? 'Checking records…' : _restartRequired ? 'Relaunch required' : 'Read latest record')),
         Text(_status),
         if (record != null) Card(child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(reading is NumericHealthValue ? '${reading.numericValue} ${record.unit.name}' : 'Record available (not a numeric measurement)'),

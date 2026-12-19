@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:monarch_protocol/features/live/domain/health_read.dart';
 
@@ -99,5 +101,102 @@ void main() {
     final second = await cancelled.run();
     expect(second.outcome, HealthReadOutcome.cancelled);
     expect(second.value, isNull);
+  });
+
+  test('missing OS permission callback times out and late response cannot read', () async {
+    final permission = Completer<void>();
+    final stages = <HealthReadStage>[];
+    var readCount = 0;
+    final result = await readAuthorizedHealthRecord<String>(
+      available: () async => true,
+      hasPermission: () async => false,
+      requestPermission: () => permission.future,
+      waitForForeground: () async => true,
+      isForeground: () => true,
+      isCurrent: () => true,
+      readRecord: () async { readCount++; return 'synthetic record'; },
+      onStage: stages.add,
+      permissionTimeout: const Duration(milliseconds: 20),
+    );
+    expect(result.outcome, HealthReadOutcome.timedOut);
+    expect(result.stage, HealthReadStage.permissionRequest);
+    expect(result.value, isNull);
+    expect(stages, [HealthReadStage.availability, HealthReadStage.permissionCheck, HealthReadStage.permissionRequest]);
+    permission.complete();
+    await Future<void>.delayed(Duration.zero);
+    expect(readCount, 0);
+  });
+
+  test('foreground return recovers a missing permission callback only after verified grant', () async {
+    for (final grantOnReturn in [true, false]) {
+      final callback = Completer<void>();
+      final returned = Completer<void>();
+      var granted = false;
+      var foreground = true;
+      var reads = 0;
+      final result = await readAuthorizedHealthRecord<String>(
+        available: () async => true,
+        hasPermission: () async => granted,
+        requestPermission: () {
+          foreground = false;
+          scheduleMicrotask(() {
+            granted = grantOnReturn;
+            foreground = true;
+            returned.complete();
+          });
+          return waitForPermissionHandoff(callback: callback.future, returnedToForeground: returned.future);
+        },
+        waitForForeground: () async => foreground,
+        isForeground: () => foreground,
+        isCurrent: () => true,
+        readRecord: () async {
+          expect(granted && foreground, isTrue);
+          reads++;
+          return 'synthetic record';
+        },
+      );
+      expect(result.outcome, grantOnReturn ? HealthReadOutcome.record : HealthReadOutcome.denied);
+      expect(reads, grantOnReturn ? 1 : 0);
+      callback.complete();
+      await Future<void>.delayed(Duration.zero);
+      expect(reads, grantOnReturn ? 1 : 0);
+    }
+  });
+
+  test('slow historical record query times out without showing late value', () async {
+    final record = Completer<String?>();
+    final result = await readAuthorizedHealthRecord<String>(
+      available: () async => true,
+      hasPermission: () async => true,
+      requestPermission: () async { fail('Existing grant must not prompt'); },
+      waitForForeground: () async => true,
+      isForeground: () => true,
+      isCurrent: () => true,
+      readRecord: () => record.future,
+      operationTimeout: const Duration(milliseconds: 20),
+    );
+    expect(result.outcome, HealthReadOutcome.timedOut);
+    expect(result.stage, HealthReadStage.recordRead);
+    expect(result.value, isNull);
+    record.complete('synthetic late record');
+    await Future<void>.delayed(Duration.zero);
+    expect(result.value, isNull);
+  });
+
+  test('permission check timeout is distinct from a denied grant', () async {
+    final grant = Completer<bool>();
+    final result = await readAuthorizedHealthRecord<String>(
+      available: () async => true,
+      hasPermission: () => grant.future,
+      requestPermission: () async { fail('Unknown grant must not prompt'); },
+      waitForForeground: () async => true,
+      isForeground: () => true,
+      isCurrent: () => true,
+      readRecord: () async { fail('Unknown grant must not read'); },
+      operationTimeout: const Duration(milliseconds: 20),
+    );
+    expect(result.outcome, HealthReadOutcome.timedOut);
+    expect(result.stage, HealthReadStage.permissionCheck);
+    grant.complete(true);
   });
 }

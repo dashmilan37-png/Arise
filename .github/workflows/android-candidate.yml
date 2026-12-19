@@ -57,17 +57,17 @@ jobs:
           chmod +x android/gradlew
           flutter build apk --debug
           mkdir -p ../artifacts
-          cp build/app/outputs/flutter-apk/app-debug.apk ../artifacts/Arise-0.3.1-Sensor-Preview-debug.apk
+          cp build/app/outputs/flutter-apk/app-debug.apk ../artifacts/Arise-0.3.2-Sensor-Preview-debug.apk
           cp pubspec.lock ../artifacts/pubspec.lock
-          sha256sum ../artifacts/Arise-0.3.1-Sensor-Preview-debug.apk > ../artifacts/SHA256.txt
+          sha256sum ../artifacts/Arise-0.3.2-Sensor-Preview-debug.apk > ../artifacts/SHA256.txt
           AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -1)"
           test -x "$AAPT"
-          "$AAPT" dump badging ../artifacts/Arise-0.3.1-Sensor-Preview-debug.apk > ../artifacts/APK-info.txt
-          grep -F "package: name='dev.monarchprotocol.monarch_protocol.sensorpreview031' versionCode='4' versionName='0.3.1'" ../artifacts/APK-info.txt
+          "$AAPT" dump badging ../artifacts/Arise-0.3.2-Sensor-Preview-debug.apk > ../artifacts/APK-info.txt
+          grep -F "package: name='dev.monarchprotocol.monarch_protocol.sensorpreview032' versionCode='5' versionName='0.3.2'" ../artifacts/APK-info.txt
       - name: Upload validated test build
         uses: actions/upload-artifact@v4
         with:
-          name: Arise-0.3.1-Sensor-Preview
+          name: Arise-0.3.2-Sensor-Preview
           path: artifacts/
           if-no-files-found: error
           retention-days: 14
