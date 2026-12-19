@@ -37,8 +37,8 @@ android {
             if (System.getenv("ARISE_CI_SIDE_BY_SIDE") == "true") {
                 // A fresh test package avoids debug-signature conflicts with
                 // the installed earlier previews and preserves their ledgers.
-                applicationIdSuffix = ".sensorpreview032"
-                manifestPlaceholders["appName"] = "Arise Sensor Preview 0.3.2"
+                applicationIdSuffix = ".sensorpreview033"
+                manifestPlaceholders["appName"] = "Arise Sensor Preview 0.3.3"
             }
         }
         release {

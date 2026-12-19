@@ -12,7 +12,10 @@
 - [x] Targeted Health Connect diagnosis: READ_STEPS already granted but repeated permission activity returns before foreground; no health record verified.
 - [x] Build and install 0.3.1+4 grant-first foreground handoff fix (CI run 50521603148, zero analyzer issues, 22 tests passed). Original and 0.3.0 installations preserved.
 - [x] Complete the 0.3.1 already-granted cold-launch Health Connect diagnostic: ADB confirmed READ_STEPS granted before and after. Tester observed a historical record with source and time and no repeated permission prompt (both manual passes); status UI automation remained inconclusive. No raw record retained.
-- [ ] Build 0.3.2+5 with permission-return recovery, grant recheck, stage-specific deadlines and late-result regression tests. Validate fresh grant, denial, existing grant, explicit timeout, empty and historical records on hardware. No new data access scope.
+- [x] Build 0.3.2+5 with permission-return recovery, grant recheck, stage-specific deadlines and late-result regression tests. CI run 50524162198 passed dependency resolution, analysis (zero issues), 26 tests, universal debug APK build and upload. Downloaded ZIP and embedded APK SHA-256 and package metadata verified.
+- [x] Install and launch separate 0.3.2+5 preview; original 0.2.0, 0.3.0 and 0.3.1 package versions confirmed unchanged.
+- [x] Retest first grant (ADB false → true). Tester reported continued loading; UI automation inconclusive. First-grant read failed by manual observation. Cold-launch already-granted retest then passed ADB historical status and source/time label checks; no repeated permission prompt (manual pass).
+- [ ] Build 0.3.3+6 with Android permission management separate from an explicit foreground read. Validate no-access fallback, user-managed grant, already-granted read without relaunch/prompt, denial/revocation, timeout and empty paths on-device. No new data access scope.
 - [ ] Complete iOS ML Kit resource-bundle setup and device validation; Apple Health remains disabled in this preview.
 - [ ] Validate pose accuracy, data privacy, accessibility, device compatibility and safety before use by real testers. No sensor data may alter rewards until independently reviewed.
 

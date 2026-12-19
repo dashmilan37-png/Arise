@@ -1,5 +1,8 @@
 package dev.monarchprotocol.monarch_protocol
 
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.os.Build
 import android.util.AtomicFile
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -9,6 +12,31 @@ import java.io.File
 class MainActivity : FlutterFragmentActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        // Open Android's own permission-management screen. This is not an
+        // authorization result; only an explicit, later foreground read checks
+        // the actual grant. No health values cross this channel.
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "dev.monarchprotocol/health_access")
+            .setMethodCallHandler { call, result ->
+                if (call.method != "openPermissions") {
+                    result.notImplemented()
+                } else {
+                    val intent = if (Build.VERSION.SDK_INT >= 34) {
+                        Intent("android.health.connect.action.MANAGE_HEALTH_PERMISSIONS")
+                            .putExtra(Intent.EXTRA_PACKAGE_NAME, packageName)
+                    } else {
+                        Intent("androidx.health.ACTION_HEALTH_CONNECT_SETTINGS")
+                            .setPackage("com.google.android.apps.healthdata")
+                    }
+                    try {
+                        startActivity(intent)
+                        result.success(true)
+                    } catch (_: ActivityNotFoundException) {
+                        result.success(false)
+                    } catch (_: SecurityException) {
+                        result.success(false)
+                    }
+                }
+            }
         val save = AtomicFile(File(noBackupFilesDir, "monarch-progress.json"))
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "dev.monarchprotocol/progress")
             .setMethodCallHandler { call, result ->

@@ -1,9 +1,10 @@
 import 'dart:async';
 
-/// Foreground-only authorization and read gate, independent of platform SDKs.
+/// SDK-independent, foreground-only read gate. Permission management is a
+/// separate user action: this function never launches an authorization prompt.
 enum HealthReadOutcome { unavailable, denied, interrupted, empty, record, cancelled, timedOut }
 
-enum HealthReadStage { availability, permissionCheck, permissionRequest, foreground, recordRead }
+enum HealthReadStage { availability, permissionCheck, recordRead }
 
 class HealthReadResult<T> {
   const HealthReadResult(this.outcome, [this.value, this.stage]);
@@ -13,73 +14,48 @@ class HealthReadResult<T> {
   final HealthReadStage? stage;
 }
 
-/// Some native permission activities return focus without completing their
-/// plugin callback. Either event ends the handoff, never grants permission:
-/// the caller must still verify the actual grant while in the foreground.
-Future<void> waitForPermissionHandoff({
-  required Future<void> callback,
-  required Future<void> returnedToForeground,
-}) => Future.any<void>([callback, returnedToForeground]);
-
-/// An existing read grant must not reopen the OS permission activity. For a
-/// new grant, wait for the app to resume and verify the actual grant before
-/// invoking a read. A cancelled or backgrounded operation cannot publish data.
-Future<HealthReadResult<T>> readAuthorizedHealthRecord<T>({
+Future<HealthReadResult<T>> readGrantedHealthRecord<T>({
   required Future<bool> Function() available,
   required Future<bool> Function() hasPermission,
-  required Future<void> Function() requestPermission,
-  required Future<bool> Function() waitForForeground,
   required bool Function() isForeground,
   required bool Function() isCurrent,
   required Future<T?> Function() readRecord,
   void Function(HealthReadStage)? onStage,
   Duration operationTimeout = const Duration(seconds: 12),
-  Duration permissionTimeout = const Duration(seconds: 45),
 }) async {
   var stage = HealthReadStage.availability;
   Future<V> bounded<V>(HealthReadStage next, Future<V> Function() operation) {
     stage = next;
     onStage?.call(next);
-    return operation().timeout(next == HealthReadStage.permissionRequest ? permissionTimeout : operationTimeout);
+    return operation().timeout(operationTimeout);
+  }
+
+  HealthReadResult<T>? interruption() {
+    if (!isCurrent()) return HealthReadResult<T>(HealthReadOutcome.cancelled);
+    if (!isForeground()) return HealthReadResult<T>(HealthReadOutcome.interrupted);
+    return null;
   }
 
   try {
-    if (!isCurrent()) return HealthReadResult<T>(HealthReadOutcome.cancelled);
-    if (!isForeground()) return HealthReadResult<T>(HealthReadOutcome.interrupted);
-
+    final initial = interruption();
+    if (initial != null) return initial;
     final supported = await bounded(HealthReadStage.availability, available);
-    if (!isCurrent()) return HealthReadResult<T>(HealthReadOutcome.cancelled);
+    final afterAvailability = interruption();
+    if (afterAvailability != null) return afterAvailability;
     if (!supported) return HealthReadResult<T>(HealthReadOutcome.unavailable);
-    if (!isForeground()) return HealthReadResult<T>(HealthReadOutcome.interrupted);
 
-    var granted = await bounded(HealthReadStage.permissionCheck, hasPermission);
-    if (!isCurrent()) return HealthReadResult<T>(HealthReadOutcome.cancelled);
-    if (!isForeground()) return HealthReadResult<T>(HealthReadOutcome.interrupted);
-    if (!granted) {
-      await bounded(HealthReadStage.permissionRequest, requestPermission);
-      if (!isCurrent()) return HealthReadResult<T>(HealthReadOutcome.cancelled);
-      if (!isForeground()) {
-        final resumed = await bounded(HealthReadStage.foreground, waitForForeground);
-        if (!isCurrent()) return HealthReadResult<T>(HealthReadOutcome.cancelled);
-        if (!resumed || !isForeground()) {
-          return HealthReadResult<T>(HealthReadOutcome.interrupted);
-        }
-      }
-      // The OS may return the authorization callback before Flutter resumes.
-      // Check the current permission, not just the callback's boolean result.
-      granted = await bounded(HealthReadStage.permissionCheck, hasPermission);
-      if (!isCurrent()) return HealthReadResult<T>(HealthReadOutcome.cancelled);
-    }
-
+    final granted = await bounded(HealthReadStage.permissionCheck, hasPermission);
+    final afterPermission = interruption();
+    if (afterPermission != null) return afterPermission;
     if (!granted) return HealthReadResult<T>(HealthReadOutcome.denied);
-    if (!isForeground()) return HealthReadResult<T>(HealthReadOutcome.interrupted);
+
     final record = await bounded(HealthReadStage.recordRead, readRecord);
-    if (!isCurrent()) return HealthReadResult<T>(HealthReadOutcome.cancelled);
-    if (!isForeground()) return HealthReadResult<T>(HealthReadOutcome.interrupted);
+    final afterRecord = interruption();
+    if (afterRecord != null) return afterRecord;
     return HealthReadResult<T>(record == null ? HealthReadOutcome.empty : HealthReadOutcome.record, record);
   } on TimeoutException {
-    // Future.timeout cannot cancel a native operation. Never continue this
-    // authorization/read chain after a timeout, even if it completes later.
-    return HealthReadResult<T>(isCurrent() ? HealthReadOutcome.timedOut : HealthReadOutcome.cancelled, null, stage);
+    // Future.timeout cannot cancel native work. A timed-out chain never
+    // publishes a late result or starts another native query.
+    return interruption() ?? HealthReadResult<T>(HealthReadOutcome.timedOut, null, stage);
   }
 }

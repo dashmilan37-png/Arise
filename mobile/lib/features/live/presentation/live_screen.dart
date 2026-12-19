@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:camera/camera.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
+import 'package:flutter/services.dart';
 import 'package:google_mlkit_pose_detection/google_mlkit_pose_detection.dart';
 import 'package:health/health.dart';
 import 'package:sensors_plus/sensors_plus.dart';
@@ -299,91 +300,60 @@ class _HealthRecordsScreenState extends State<HealthRecordsScreen> with WidgetsB
   static const _types = <String, HealthDataType>{'Steps (latest record)': HealthDataType.STEPS, 'Heart rate': HealthDataType.HEART_RATE, 'Oxygen saturation': HealthDataType.BLOOD_OXYGEN, 'Systolic blood pressure': HealthDataType.BLOOD_PRESSURE_SYSTOLIC, 'Diastolic blood pressure': HealthDataType.BLOOD_PRESSURE_DIASTOLIC, 'Sleep session': HealthDataType.SLEEP_SESSION, 'Active energy (latest source estimate)': HealthDataType.ACTIVE_ENERGY_BURNED};
   String _selection = _types.keys.first;
   HealthDataPoint? _record;
-  String _status = 'Not connected. Select a record type and request read access.';
+  String _status = 'Not connected. Manage access in Android, then read a record.';
   bool _busy = false;
-  bool _readingRecords = false;
+  bool _openingSettings = false;
   bool _restartRequired = false;
   int _generation = 0;
-  Completer<void>? _resumeWaiter;
-  Completer<void>? _permissionReturn;
-  bool _permissionLeftForeground = false;
+  static const _settings = MethodChannel('dev.monarchprotocol/health_access');
   bool get _foreground => WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
   @override
   void initState() { super.initState(); WidgetsBinding.instance.addObserver(this); }
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) {
-      final waiter = _resumeWaiter;
-      if (waiter != null && !waiter.isCompleted) waiter.complete();
-      final permission = _permissionReturn;
-      if (_permissionLeftForeground && permission != null && !permission.isCompleted) permission.complete();
-      return;
-    }
-    if (state == AppLifecycleState.inactive || state == AppLifecycleState.paused || state == AppLifecycleState.hidden || state == AppLifecycleState.detached) {
-      if (_permissionReturn != null) _permissionLeftForeground = true;
-      // Health Connect may open its own permission activity. Discard existing
-      // displayed data on background; only a new explicit read can populate it.
-      if (mounted) {
-        setState(() {
-          _record = null;
-          if (_readingRecords) {
-            ++_generation;
-            _busy = false;
-            _readingRecords = false;
-            _status = 'Read interrupted. Select Read latest record again.';
-          }
-        });
-      }
+    if (state != AppLifecycleState.resumed && mounted) {
+      // Never keep a record visible after leaving the app. A pending read
+      // remains busy until its bounded native operation settles, but is stale.
+      setState(() {
+        _record = null;
+        if (_busy) {
+          ++_generation;
+          _status = 'Read interrupted. Return to Arise and select Read latest record again.';
+        }
+      });
     }
   }
-  Future<bool> _waitForForeground(int token) async {
-    if (!mounted || token != _generation) return false;
-    if (_foreground) return true;
-    final waiter = Completer<void>();
-    _resumeWaiter = waiter;
+  Future<void> _openPermissions() async {
+    if (_busy || _openingSettings || _restartRequired || !Platform.isAndroid || !_foreground) return;
+    setState(() {
+      _openingSettings = true;
+      _record = null;
+      _status = 'Manage only the access you choose in Android. Return to Arise and tap Read latest record.';
+    });
     try {
-      await waiter.future.timeout(const Duration(seconds: 5));
-    } on TimeoutException {
-      return false;
-    } finally {
-      if (identical(_resumeWaiter, waiter)) _resumeWaiter = null;
-    }
-    return mounted && token == _generation && _foreground;
-  }
-  Future<void> _requestReadPermission(HealthDataType type) async {
-    final returned = Completer<void>();
-    _permissionReturn = returned;
-    _permissionLeftForeground = false;
-    try {
-      final callback = _health.requestAuthorization([type], permissions: [HealthDataAccess.READ]).then<void>((_) {});
-      await waitForPermissionHandoff(callback: callback, returnedToForeground: returned.future);
-    } finally {
-      if (identical(_permissionReturn, returned)) {
-        _permissionReturn = null;
-        _permissionLeftForeground = false;
+      final opened = await _settings.invokeMethod<bool>('openPermissions').timeout(const Duration(seconds: 5));
+      if (!mounted) return;
+      if (opened != true) {
+        setState(() => _status = 'Open Android Settings and search for Health Connect, then App permissions. Choose Arise and grant only the selected record type if you wish. Return to Arise and tap Read latest record.');
       }
+    } catch (_) {
+      if (mounted) setState(() => _status = 'Open Android Settings and search for Health Connect, then App permissions. Return to Arise and tap Read latest record.');
+    } finally {
+      if (mounted) setState(() => _openingSettings = false);
     }
-  }
-  void _finishPermissionWait() {
-    final permission = _permissionReturn;
-    if (permission != null && !permission.isCompleted) permission.complete();
-    _permissionReturn = null;
-    _permissionLeftForeground = false;
   }
   Future<void> _read() async {
-    if (_busy || _restartRequired || !Platform.isAndroid || !_foreground) return;
+    if (_busy || _openingSettings || _restartRequired || !Platform.isAndroid || !_foreground) return;
     final token = ++_generation;
     final type = _types[_selection]!;
     setState(() { _busy = true; _record = null; _status = 'Checking Health Connect…'; });
     try {
-      final result = await readAuthorizedHealthRecord<HealthDataPoint>(
+      final result = await readGrantedHealthRecord<HealthDataPoint>(
         available: () async {
           await _health.configure();
           return _health.isHealthConnectAvailable();
         },
         hasPermission: () async => await _health.hasPermissions([type], permissions: [HealthDataAccess.READ]) == true,
-        requestPermission: () => _requestReadPermission(type),
-        waitForForeground: () => _waitForForeground(token),
         isForeground: () => _foreground,
         isCurrent: () => mounted && token == _generation,
         onStage: (stage) {
@@ -392,14 +362,11 @@ class _HealthRecordsScreenState extends State<HealthRecordsScreen> with WidgetsB
             _status = switch (stage) {
               HealthReadStage.availability => 'Checking Health Connect availability.',
               HealthReadStage.permissionCheck => 'Checking read permission.',
-              HealthReadStage.permissionRequest => 'Waiting for Android permission response.',
-              HealthReadStage.foreground => 'Waiting for Arise to return to the foreground.',
               HealthReadStage.recordRead => 'Reading authorized historical records.',
             };
           });
         },
         readRecord: () async {
-          _readingRecords = true;
           final now = DateTime.now();
           final records = await _health.getHealthDataFromTypes(types: [type], startTime: now.subtract(const Duration(days: 7)), endTime: now, limit: 1);
           return records.isEmpty ? null : records.first;
@@ -411,7 +378,7 @@ class _HealthRecordsScreenState extends State<HealthRecordsScreen> with WidgetsB
         _restartRequired = result.outcome == HealthReadOutcome.timedOut;
         _status = switch (result.outcome) {
           HealthReadOutcome.unavailable => 'Health Connect unavailable on this device.',
-          HealthReadOutcome.denied => 'Read permission not granted. No data loaded.',
+          HealthReadOutcome.denied => 'Read permission not granted. No data loaded. Manage access in Android, then tap Read latest record if you choose.',
           HealthReadOutcome.interrupted => 'Read interrupted. Return to Arise and select Read latest record again.',
           HealthReadOutcome.empty => 'No accessible record in the last seven days. Do not interpret missing data as zero. Health Connect may need time or a compatible source to record activity.',
           HealthReadOutcome.record => 'Historical source record - not live or verified by Arise.',
@@ -422,26 +389,18 @@ class _HealthRecordsScreenState extends State<HealthRecordsScreen> with WidgetsB
     } catch (_) {
       if (mounted && token == _generation) setState(() { _record = null; _status = 'Read unavailable or denied. No value has been substituted.'; });
     } finally {
-      if (mounted && token == _generation) {
-        _finishPermissionWait();
-        setState(() { _busy = false; _readingRecords = false; });
-      }
+      if (mounted) setState(() => _busy = false);
     }
   }
   String _stageName(HealthReadStage? stage) => switch (stage) {
     HealthReadStage.availability => 'availability',
     HealthReadStage.permissionCheck => 'permission check',
-    HealthReadStage.permissionRequest => 'permission response',
-    HealthReadStage.foreground => 'foreground return',
     HealthReadStage.recordRead => 'record read',
     null => 'unknown stage',
   };
   @override
   void dispose() {
     ++_generation;
-    _finishPermissionWait();
-    final waiter = _resumeWaiter;
-    if (waiter != null && !waiter.isCompleted) waiter.complete();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -452,8 +411,9 @@ class _HealthRecordsScreenState extends State<HealthRecordsScreen> with WidgetsB
     return Scaffold(appBar: AppBar(title: const Text('Health Connect records')), body: ListView(padding: const EdgeInsets.all(20), children: [
       const Text('Optional read-only historical records. A phone alone cannot reliably measure blood pressure or oxygen. A compatible source must first supply those records. No medication, diagnosis, or workout-safety decision is provided.'),
       if (!Platform.isAndroid) const Text('Apple Health integration remains disabled in this Android-first candidate; camera and motion paths are preserved for future iOS device validation.') else ...[
-        DropdownButton<String>(isExpanded: true, value: _selection, items: _types.keys.map((name) => DropdownMenuItem(value: name, child: Text(name))).toList(), onChanged: _busy || _restartRequired ? null : (value) => setState(() { if(value != null) _selection = value; _record = null; _status = 'Select Read latest record to request access.'; })),
-        FilledButton(onPressed: _busy || _restartRequired ? null : _read, child: Text(_busy ? 'Checking records…' : _restartRequired ? 'Relaunch required' : 'Read latest record')),
+        DropdownButton<String>(isExpanded: true, value: _selection, items: _types.keys.map((name) => DropdownMenuItem(value: name, child: Text(name))).toList(), onChanged: _busy || _openingSettings || _restartRequired ? null : (value) => setState(() { if(value != null) _selection = value; _record = null; _status = 'Manage access for this record type or read if already granted.'; })),
+        OutlinedButton(onPressed: _busy || _openingSettings || _restartRequired ? null : _openPermissions, child: const Text('Manage Health Connect access')),
+        FilledButton(onPressed: _busy || _openingSettings || _restartRequired ? null : _read, child: Text(_busy ? 'Checking records…' : _restartRequired ? 'Relaunch required' : 'Read latest record')),
         Semantics(container: true, liveRegion: true, child: Text(_status)),
         if (record != null) Card(child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(reading is NumericHealthValue ? '${reading.numericValue} ${record.unit.name}' : 'Record available (not a numeric measurement)'),
