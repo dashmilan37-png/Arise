@@ -7,7 +7,8 @@
 - [x] Resolve and retain the exact dependency lockfile from successful CI run 50378569655; analyzer and all 15 Flutter tests passed.
 - [ ] Run the formatting gate before production release (not checked by this candidate CI workflow).
 - [x] Build and install a separate 0.3.0+3 debug APK on Moto G73, API 34; original 0.2.0+2 installation preserved.
-- [ ] Retest BMI, stop controls, front camera, workout tracking, permissions, and Health Connect missing-record behavior; motion readings and rear camera photo logging are tester-observed only.
+- [x] Targeted physical retest: synthetic BMI manual result and clearing, front-camera framing and workout low-confidence handling manually passed; ADB verified camera stop control. Tester clarified both motion cards stopped on request (manual pass).
+- [ ] Diagnose Health Connect status, verify source records when present, and validate permission denial/revocation, full lifecycle and photo cleanup. BMI input automation remains inconclusive; manual observation is not independent verification.
 - [ ] Complete iOS ML Kit resource-bundle setup and device validation; Apple Health remains disabled in this preview.
 - [ ] Validate pose accuracy, data privacy, accessibility, device compatibility and safety before use by real testers. No sensor data may alter rewards until independently reviewed.
 
