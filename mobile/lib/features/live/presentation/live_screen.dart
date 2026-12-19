@@ -10,6 +10,7 @@ import 'package:health/health.dart';
 import 'package:sensors_plus/sensors_plus.dart';
 
 import '../data/camera_input.dart';
+import '../domain/health_read.dart';
 import '../domain/movement.dart';
 
 class LiveScreen extends StatelessWidget {
@@ -281,7 +282,7 @@ class _MotionScreenState extends State<MotionScreen> with WidgetsBindingObserver
   String _xyz(double x, double y, double z) => 'X ${x.toStringAsFixed(2)}   Y ${y.toStringAsFixed(2)}   Z ${z.toStringAsFixed(2)}';
   @override
   Widget build(BuildContext context) => Scaffold(appBar: AppBar(title: const Text('Phone motion sensors')), body: ListView(padding: const EdgeInsets.all(20), children: [
-    const Text('Foreground phone motion only. These readings do not measure heart rate, oxygen, blood pressure, calories or the quality of an exercise.'),
+    const Text('Foreground phone motion only. Accelerometer readings include gravity and can fluctuate at rest. Tap Stop sensors to stop live readings. These sensors do not measure heart rate, oxygen, blood pressure, calories or exercise quality.'),
     FilledButton(onPressed: _running ? _stop : _start, child: Text(_running ? 'Stop sensors' : 'Start sensors')),
     Card(child: ListTile(title: const Text('Accelerometer • m/s²'), subtitle: Text(_a == null ? _aStatus : _xyz(_a!.x, _a!.y, _a!.z)))),
     Card(child: ListTile(title: const Text('Gyroscope • rad/s'), subtitle: Text(_g == null ? _gStatus : _xyz(_g!.x, _g!.y, _g!.z)))),
@@ -302,11 +303,18 @@ class _HealthRecordsScreenState extends State<HealthRecordsScreen> with WidgetsB
   bool _busy = false;
   bool _readingRecords = false;
   int _generation = 0;
+  Completer<void>? _resumeWaiter;
+  bool get _foreground => WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
   @override
   void initState() { super.initState(); WidgetsBinding.instance.addObserver(this); }
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.paused || state == AppLifecycleState.hidden || state == AppLifecycleState.detached) {
+    if (state == AppLifecycleState.resumed) {
+      final waiter = _resumeWaiter;
+      if (waiter != null && !waiter.isCompleted) waiter.complete();
+      return;
+    }
+    if (state == AppLifecycleState.inactive || state == AppLifecycleState.paused || state == AppLifecycleState.hidden || state == AppLifecycleState.detached) {
       // Health Connect may open its own permission activity. Discard existing
       // displayed data on background; only a new explicit read can populate it.
       if (mounted) {
@@ -322,39 +330,69 @@ class _HealthRecordsScreenState extends State<HealthRecordsScreen> with WidgetsB
       }
     }
   }
+  Future<bool> _waitForForeground(int token) async {
+    if (!mounted || token != _generation) return false;
+    if (_foreground) return true;
+    final waiter = Completer<void>();
+    _resumeWaiter = waiter;
+    try {
+      await waiter.future.timeout(const Duration(seconds: 5));
+    } on TimeoutException {
+      return false;
+    } finally {
+      if (identical(_resumeWaiter, waiter)) _resumeWaiter = null;
+    }
+    return mounted && token == _generation && _foreground;
+  }
   Future<void> _read() async {
-    if (_busy || !Platform.isAndroid) return;
+    if (_busy || !Platform.isAndroid || !_foreground) return;
     final token = ++_generation;
     final type = _types[_selection]!;
     setState(() { _busy = true; _record = null; _status = 'Checking Health Connect…'; });
     try {
-      await _health.configure();
-      if (!await _health.isHealthConnectAvailable()) {
-        if (mounted && token == _generation) setState(() => _status = 'Health Connect unavailable on this device.');
-        return;
-      }
+      final result = await readAuthorizedHealthRecord<HealthDataPoint>(
+        available: () async {
+          await _health.configure();
+          return _health.isHealthConnectAvailable();
+        },
+        hasPermission: () async => await _health.hasPermissions([type], permissions: [HealthDataAccess.READ]) == true,
+        requestPermission: () async {
+          await _health.requestAuthorization([type], permissions: [HealthDataAccess.READ]);
+        },
+        waitForForeground: () => _waitForForeground(token),
+        isForeground: () => _foreground,
+        isCurrent: () => mounted && token == _generation,
+        readRecord: () async {
+          _readingRecords = true;
+          final now = DateTime.now();
+          final records = await _health.getHealthDataFromTypes(types: [type], startTime: now.subtract(const Duration(days: 7)), endTime: now, limit: 1);
+          return records.isEmpty ? null : records.first;
+        },
+      );
       if (!mounted || token != _generation) return;
-      final permitted = await _health.requestAuthorization([type], permissions: [HealthDataAccess.READ]);
-      if (!permitted || await _health.hasPermissions([type], permissions: [HealthDataAccess.READ]) != true) {
-        if (mounted && token == _generation) setState(() => _status = 'Read permission not granted. No data loaded.');
-        return;
-      }
-      if (!mounted || token != _generation) return;
-      final now = DateTime.now();
-      if (WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) {
-        if (mounted && token == _generation) setState(() => _status = 'Permission check finished. Return to the app and read again.');
-        return;
-      }
-      _readingRecords = true;
-      final records = await _health.getHealthDataFromTypes(types: [type], startTime: now.subtract(const Duration(days: 7)), endTime: now, limit: 1);
-      if (!mounted || token != _generation) return;
-      setState(() { _record = records.isEmpty ? null : records.first; _status = records.isEmpty ? 'No accessible record in the last seven days. Do not interpret missing data as zero.' : 'Historical source record — not live or verified by Arise.'; });
+      setState(() {
+        _record = result.outcome == HealthReadOutcome.record ? result.value : null;
+        _status = switch (result.outcome) {
+          HealthReadOutcome.unavailable => 'Health Connect unavailable on this device.',
+          HealthReadOutcome.denied => 'Read permission not granted. No data loaded.',
+          HealthReadOutcome.interrupted => 'Read interrupted. Return to Arise and select Read latest record again.',
+          HealthReadOutcome.empty => 'No accessible record in the last seven days. Do not interpret missing data as zero. Health Connect may need time or a compatible source to record activity.',
+          HealthReadOutcome.record => 'Historical source record - not live or verified by Arise.',
+          HealthReadOutcome.cancelled => 'Read interrupted. No value has been loaded.',
+        };
+      });
     } catch (_) {
       if (mounted && token == _generation) setState(() { _record = null; _status = 'Read unavailable or denied. No value has been substituted.'; });
     } finally { if (mounted && token == _generation) setState(() { _busy = false; _readingRecords = false; }); }
   }
   @override
-  void dispose() { ++_generation; WidgetsBinding.instance.removeObserver(this); super.dispose(); }
+  void dispose() {
+    ++_generation;
+    final waiter = _resumeWaiter;
+    if (waiter != null && !waiter.isCompleted) waiter.complete();
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
   @override
   Widget build(BuildContext context) {
     final record = _record;

@@ -35,8 +35,10 @@ android {
             // CI hardware preview installs alongside the existing app.
             // The original application ID and release configuration stay unchanged.
             if (System.getenv("ARISE_CI_SIDE_BY_SIDE") == "true") {
-                applicationIdSuffix = ".sensorpreview"
-                manifestPlaceholders["appName"] = "Arise Sensor Preview"
+                // A fresh test package avoids debug-signature conflicts with
+                // the installed 0.3.0 preview and preserves both prior ledgers.
+                applicationIdSuffix = ".sensorpreview031"
+                manifestPlaceholders["appName"] = "Arise Sensor Preview 0.3.1"
             }
         }
         release {
