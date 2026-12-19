@@ -1,6 +1,8 @@
 # Monarch Protocol
 
-> **0.3.3+6 Health Connect separate permission flow (source candidate, CI and hardware tests pending).** 0.3.2+5 built, installed and passed an automated already-granted historical record check on Moto G73 5G. The first-grant callback/loading issue remained. This candidate separates Android permission management from explicit record reading. See the evidence and remaining gates below.
+> **0.3.4+7 Android Health Connect settings-launch fix (source candidate; build and hardware verification pending).** The 0.3.3 direct permission management button did not visibly open settings on Moto G73 5G (manual fail). 0.3.4 switches to the SDK-documented Health Connect home action and offers an explicit Android Settings fallback. Permission checks and foreground record reads remain separate.
+>
+> **0.3.3+6 Health Connect separate permission flow (CI, artifact verification, installation, denied read and already-granted historical record passed; first-grant handoff pending).** 0.3.2+5 built, installed and passed an automated already-granted historical record check on Moto G73 5G. The first-grant callback/loading issue remained. This candidate separates Android permission management from explicit record reading. See the evidence and remaining gates below.
 > See [LIVE_DEVICE_CANDIDATE.md](LIVE_DEVICE_CANDIDATE.md) for the implemented
 > opt-in camera, motion, body/BMI, and Android Health Connect paths, build
 > requirements, privacy constraints, and physical-device test gates. The old

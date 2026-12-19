@@ -11,6 +11,7 @@ import 'package:sensors_plus/sensors_plus.dart';
 
 import '../data/camera_input.dart';
 import '../domain/health_read.dart';
+import '../domain/health_settings.dart';
 import '../domain/movement.dart';
 
 class LiveScreen extends StatelessWidget {
@@ -322,7 +323,7 @@ class _HealthRecordsScreenState extends State<HealthRecordsScreen> with WidgetsB
       });
     }
   }
-  Future<void> _openPermissions() async {
+  Future<void> _openPermissions({bool systemSettingsOnly = false}) async {
     if (_busy || _openingSettings || _restartRequired || !Platform.isAndroid || !_foreground) return;
     setState(() {
       _openingSettings = true;
@@ -330,13 +331,11 @@ class _HealthRecordsScreenState extends State<HealthRecordsScreen> with WidgetsB
       _status = 'Manage only the access you choose in Android. Return to Arise and tap Read latest record.';
     });
     try {
-      final opened = await _settings.invokeMethod<bool>('openPermissions').timeout(const Duration(seconds: 5));
+      final target = await _settings.invokeMethod<String>(systemSettingsOnly ? 'openAndroidSettings' : 'openPermissions').timeout(const Duration(seconds: 5));
       if (!mounted) return;
-      if (opened != true) {
-        setState(() => _status = 'Open Android Settings and search for Health Connect, then App permissions. Choose Arise and grant only the selected record type if you wish. Return to Arise and tap Read latest record.');
-      }
+      setState(() => _status = healthSettingsStatus(target));
     } catch (_) {
-      if (mounted) setState(() => _status = 'Open Android Settings and search for Health Connect, then App permissions. Return to Arise and tap Read latest record.');
+      if (mounted) setState(() => _status = healthSettingsStatus(null));
     } finally {
       if (mounted) setState(() => _openingSettings = false);
     }
@@ -411,7 +410,8 @@ class _HealthRecordsScreenState extends State<HealthRecordsScreen> with WidgetsB
       const Text('Optional read-only historical records. A phone alone cannot reliably measure blood pressure or oxygen. A compatible source must first supply those records. No medication, diagnosis, or workout-safety decision is provided.'),
       if (!Platform.isAndroid) const Text('Apple Health integration remains disabled in this Android-first candidate; camera and motion paths are preserved for future iOS device validation.') else ...[
         DropdownButton<String>(isExpanded: true, value: _selection, items: _types.keys.map((name) => DropdownMenuItem(value: name, child: Text(name))).toList(), onChanged: _busy || _openingSettings || _restartRequired ? null : (value) => setState(() { if(value != null) _selection = value; _record = null; _status = 'Manage access for this record type or read if already granted.'; })),
-        OutlinedButton(onPressed: _busy || _openingSettings || _restartRequired ? null : _openPermissions, child: const Text('Manage Health Connect access')),
+        OutlinedButton(onPressed: _busy || _openingSettings || _restartRequired ? null : () => _openPermissions(), child: const Text('Manage Health Connect access')),
+        OutlinedButton(onPressed: _busy || _openingSettings || _restartRequired ? null : () => _openPermissions(systemSettingsOnly: true), child: const Text('Open Android Settings')),
         FilledButton(onPressed: _busy || _openingSettings || _restartRequired ? null : _read, child: Text(_busy ? 'Checking records…' : _restartRequired ? 'Relaunch required' : 'Read latest record')),
         Semantics(container: true, liveRegion: true, child: Text(_status)),
         if (record != null) Card(child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

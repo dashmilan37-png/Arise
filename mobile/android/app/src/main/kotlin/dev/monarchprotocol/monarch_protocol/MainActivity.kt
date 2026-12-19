@@ -3,6 +3,7 @@ package dev.monarchprotocol.monarch_protocol
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.os.Build
+import android.provider.Settings
 import android.util.AtomicFile
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -10,6 +11,14 @@ import io.flutter.plugin.common.MethodChannel
 import java.io.File
 
 class MainActivity : FlutterFragmentActivity() {
+    private fun tryStartSettings(intent: Intent): Boolean = try {
+        startActivity(intent)
+        true
+    } catch (_: ActivityNotFoundException) {
+        false
+    } catch (_: SecurityException) {
+        false
+    }
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         // Open Android's own permission-management screen. This is not an
@@ -17,24 +26,27 @@ class MainActivity : FlutterFragmentActivity() {
         // the actual grant. No health values cross this channel.
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "dev.monarchprotocol/health_access")
             .setMethodCallHandler { call, result ->
-                if (call.method != "openPermissions") {
-                    result.notImplemented()
-                } else {
-                    val intent = if (Build.VERSION.SDK_INT >= 34) {
-                        Intent("android.health.connect.action.MANAGE_HEALTH_PERMISSIONS")
-                            .putExtra(Intent.EXTRA_PACKAGE_NAME, packageName)
-                    } else {
-                        Intent("androidx.health.ACTION_HEALTH_CONNECT_SETTINGS")
-                            .setPackage("com.google.android.apps.healthdata")
+                when (call.method) {
+                    "openPermissions" -> {
+                        // Mirrors Jetpack HealthConnectClient.ACTION_HEALTH_CONNECT_SETTINGS.
+                        // The direct permission-management intent did not open on the
+                        // Android 14 test device. Use the supported Health Connect home.
+                        val intent = if (Build.VERSION.SDK_INT >= 34) {
+                            Intent("android.health.connect.action.HEALTH_HOME_SETTINGS")
+                        } else {
+                            Intent("androidx.health.ACTION_HEALTH_CONNECT_SETTINGS")
+                                .setPackage("com.google.android.apps.healthdata")
+                        }
+                        result.success(
+                            if (tryStartSettings(intent)) "health"
+                            else if (tryStartSettings(Intent(Settings.ACTION_SETTINGS))) "system"
+                            else "unavailable"
+                        )
                     }
-                    try {
-                        startActivity(intent)
-                        result.success(true)
-                    } catch (_: ActivityNotFoundException) {
-                        result.success(false)
-                    } catch (_: SecurityException) {
-                        result.success(false)
-                    }
+                    "openAndroidSettings" -> result.success(
+                        if (tryStartSettings(Intent(Settings.ACTION_SETTINGS))) "system" else "unavailable"
+                    )
+                    else -> result.notImplemented()
                 }
             }
         val save = AtomicFile(File(noBackupFilesDir, "monarch-progress.json"))
