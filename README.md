@@ -1,12 +1,12 @@
 # Monarch Protocol
 
-> **0.3.0+3 live-device candidate (source only, not compiled or installed).**
+> **0.3.0+3 live-device candidate (Android debug APK built and installed, hardware validation in progress).**
 > See [LIVE_DEVICE_CANDIDATE.md](LIVE_DEVICE_CANDIDATE.md) for the implemented
 > opt-in camera, motion, body/BMI, and Android Health Connect paths, build
 > requirements, privacy constraints, and physical-device test gates. The old
 > 0.2.0 playtest and its separate simulation routes are retained.
 
-Offline RPG interface preview for Android and iOS. All player information, quests, health readings, nutrition values, scanner responses, community data and account flows are simulations. The separate FastAPI service is optional.
+Offline RPG interface preview for Android and iOS. The original guest interface is simulated; a separate opt-in device preview and local quest ledger are available. Live camera, motion and historical Health Connect readings have separate permission and validation boundaries. The FastAPI service is optional.
 
 ## Mobile
 

@@ -4,8 +4,10 @@
 - [x] Add isolated live-tool routes, camera permission, foreground motion streams, experimental pose-cycle algorithm, and BMI arithmetic from entered measurements (source candidate).
 - [x] Add temporary manually labelled food photo session and read-only Android Health Connect permissions/rationale (source candidate).
 - [x] Add deterministic domain test source for missing landmarks, repetition hysteresis, and BMI arithmetic.
-- [ ] Regenerate dependency lockfile on a provisioned Flutter host; format, analyze and execute all tests.
-- [ ] Build and install a new debug APK; verify permission-denied paths, camera lifecycle, sustained tracking, actual sensor signals, temporary photo cleanup, Health Connect permissions and missing records on Moto G73.
+- [x] Resolve and retain the exact dependency lockfile from successful CI run 50378569655; analyzer and all 15 Flutter tests passed.
+- [ ] Run the formatting gate before production release (not checked by this candidate CI workflow).
+- [x] Build and install a separate 0.3.0+3 debug APK on Moto G73, API 34; original 0.2.0+2 installation preserved.
+- [ ] Retest BMI, stop controls, front camera, workout tracking, permissions, and Health Connect missing-record behavior; motion readings and rear camera photo logging are tester-observed only.
 - [ ] Complete iOS ML Kit resource-bundle setup and device validation; Apple Health remains disabled in this preview.
 - [ ] Validate pose accuracy, data privacy, accessibility, device compatibility and safety before use by real testers. No sensor data may alter rewards until independently reviewed.
 
@@ -47,4 +49,5 @@
 
 - [x] Android CI run #3 (commit 21d9c6d): Flutter 3.50.3, dependency resolution, static analysis (zero issues), and all 15 tests passed.
 - [x] Run #4 retry (commit 444e079): dependency resolution, static analysis (zero issues), and all 15 tests passed. API 37 compile SDK resolved the AAR metadata issue; Android manifest merger then identified that health 14.0.0 requires minimum SDK 26. No APK yet.
-- [ ] Build with compileSdk 37 and minSdk 26; targetSdk remains the Flutter default. Android 14 (API 34) remains supported. Validate the APK and device hardware before claiming completion.
+- [x] Run #5 retry (commit 2a98eac): compileSdk 37, minSdk 26, targetSdk 36. Resolution, analyze, 15 tests, universal APK build and artifact upload passed. APK checksum and separate app ID verified; installation and initial smoke checks passed on Android 14.
+- [ ] Complete targeted physical retest and remaining sensor/permission/privacy gates. Do not claim confirmed posture accuracy or release readiness.
