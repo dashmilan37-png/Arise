@@ -16,6 +16,7 @@
 - [x] Install and launch separate 0.3.2+5 preview; original 0.2.0, 0.3.0 and 0.3.1 package versions confirmed unchanged.
 - [x] Retest first grant (ADB false → true). Tester reported continued loading; UI automation inconclusive. First-grant read failed by manual observation. Cold-launch already-granted retest then passed ADB historical status and source/time label checks; no repeated permission prompt (manual pass).
 - [ ] Build 0.3.3+6 with Android permission management separate from an explicit foreground read. Validate no-access fallback, user-managed grant, already-granted read without relaunch/prompt, denial/revocation, timeout and empty paths on-device. No new data access scope.
+- [x] Diagnose 0.3.3 CI run 50527300532 (commit 0b62415): locked dependencies succeeded; static analysis stopped on one redundant Dart typed-data import after adding Flutter services. Remove the redundant import and rerun all gates; no APK from this run.
 - [ ] Complete iOS ML Kit resource-bundle setup and device validation; Apple Health remains disabled in this preview.
 - [ ] Validate pose accuracy, data privacy, accessibility, device compatibility and safety before use by real testers. No sensor data may alter rewards until independently reviewed.
 
