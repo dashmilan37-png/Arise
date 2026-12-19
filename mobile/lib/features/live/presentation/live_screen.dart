@@ -454,7 +454,7 @@ class _HealthRecordsScreenState extends State<HealthRecordsScreen> with WidgetsB
       if (!Platform.isAndroid) const Text('Apple Health integration remains disabled in this Android-first candidate; camera and motion paths are preserved for future iOS device validation.') else ...[
         DropdownButton<String>(isExpanded: true, value: _selection, items: _types.keys.map((name) => DropdownMenuItem(value: name, child: Text(name))).toList(), onChanged: _busy || _restartRequired ? null : (value) => setState(() { if(value != null) _selection = value; _record = null; _status = 'Select Read latest record to request access.'; })),
         FilledButton(onPressed: _busy || _restartRequired ? null : _read, child: Text(_busy ? 'Checking records…' : _restartRequired ? 'Relaunch required' : 'Read latest record')),
-        Text(_status),
+        Semantics(container: true, liveRegion: true, child: Text(_status)),
         if (record != null) Card(child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(reading is NumericHealthValue ? '${reading.numericValue} ${record.unit.name}' : 'Record available (not a numeric measurement)'),
           Text('Source: ${record.sourceName.isEmpty ? record.sourceId : record.sourceName}'),
