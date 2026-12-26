@@ -4,7 +4,11 @@
 - [x] Tester reported 0.3.4 archive and package verification, side-by-side installation, fallback launch and manual-grant record retrieval passed; direct manage-access navigation failed.
 - [x] Tester ADB confirmed HEALTH_HOME_SETTINGS resolves to the Google controller and starts with NEW_TASK on Moto G73/API 34; HEALTH_CONNECT_SETTINGS did not resolve. The source already used HOME, so exact failure cause is not proven.
 - [x] Implement external-task routing with provider/generic/system fallbacks, foreground departure watchdog and permission-only return refresh; add JVM routing and Dart state regressions. No new data scope or stored records.
-- [ ] Verify CI checks and APK integrity. Install separately and retest direct navigation, fallback, grant/revocation, same-process read and no-record paths on hardware.
+- [x] CI run 51925964069 at 9843120: dependency resolution, zero analyzer issues, 34 Flutter tests, universal debug APK and native navigation test task passed. ZIP and embedded APK independently hash-verified locally; ARM64, ARMv7 and x86-64 confirmed by CI badging.
+- [x] Install separate 0.3.5+8 on Moto G73/API 34; user-provided ADB output confirms all earlier package versions unchanged. ADB independently confirmed direct Health Connect settings foreground and denied read without grant.
+- [x] Tester reported successful permission refresh and historical Steps record with source/time. First revocation attempt invalid (ADB grant still true); after deliberate consented revoke, tester reported false and denial with no stale record. Exact false output not separately pasted; same-process continuity remains unverified.
+- [x] Manual device checks: live workout camera, missing-landmark/no false count, camera shutdown and privacy indicator, synthetic BMI calculation/clear, motion sensors start/stop, session photo capture/label/clear, body framing, recovery/bonus reward, offline persistence, duplicate reward prevention and reversible demo penalty isolation.
+- [ ] Deliberate movement cycle accuracy was skipped; actual exercise-form verification remains unimplemented. Validate temporary-file cleanup, broader sensor accuracy, Health Connect other record types and same-process lifecycle, no-record/timeout paths, fallback path in v0.3.5, accessibility and multi-device UAT.
 - [ ] Complete iOS and production release validation.
 
 
