@@ -1,5 +1,14 @@
 # Development checklist
 
+## Android pose preview 0.4.0+9 (separate branch)
+- [x] Preserve verified 0.3.5+8 baseline, previous package IDs and existing iOS source by branching from e4eebc0.
+- [x] Research ML Kit pose landmarks, in-frame likelihood, stream detection, angle heuristics and classifier limitations; use original deterministic profile-specific geometry and monotonic dwell tracking instead of unvalidated learned classification.
+- [x] Implement user-selected elbow bend, wall push-up and supported chair-rise profiles; multi-joint visibility gates, phase stability, stale frame cancellation, reset and interruption handling, neutral feedback and no automated rewards or form judgment.
+- [x] Add synthetic regression source for all profiles and UI selector without camera; cover wrong geometry, partial cycles, occlusion, confidence, noisy/late/non-monotonic frames, timeout, reset and lifecycle interruption.
+- [ ] Run locked dependency resolution, analysis, Flutter and Android regression tests; build and verify isolated universal debug APK in CI. Local Flutter/Dart/Java unavailable at preparation.
+- [ ] Run deliberate device accuracy and uncertainty tests on consenting users in controlled settings; verify camera permission/stop/background and health/game regressions; obtain exercise safety review. No validated safe-form or injury-prevention claim.
+- [ ] Complete broader multi-device and iOS testing, accessibility, privacy and production gates.
+
 ## Android Health Connect 0.3.5+8 candidate
 - [x] Tester reported 0.3.4 archive and package verification, side-by-side installation, fallback launch and manual-grant record retrieval passed; direct manage-access navigation failed.
 - [x] Tester ADB confirmed HEALTH_HOME_SETTINGS resolves to the Google controller and starts with NEW_TASK on Moto G73/API 34; HEALTH_CONNECT_SETTINGS did not resolve. The source already used HOME, so exact failure cause is not proven.

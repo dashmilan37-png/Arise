@@ -1,5 +1,9 @@
 # Monarch Protocol
 
+> **0.4.0+9 exercise-specific pose preview (source candidate; CI and device verification pending).** Select a gentle elbow bend, wall push-up or supported chair-rise profile and a visible side before opening the camera. On-device landmark geometry and monotonic capture-time phase dwell estimate complete start–end–start movement cycles. Missing landmarks, unsuitable profile geometry, interrupted/late frames and resets discard only the partial cycle. Feedback concerns framing and recognizable movement, not verified form, injury risk or fitness clearance. A wall/chair is not detected; use optional manual/recovery paths. No videos, images, pose values or counts are persisted by workout tracking, and sensor estimates never award XP. Separate Android debug package `sensorpreview040` preserves the verified v0.3.5 installations and local ledgers. iOS source retained; CI targets Android only. See [POSE_TRACKING_CANDIDATE.md](POSE_TRACKING_CANDIDATE.md) for research, design and device acceptance criteria.
+
+The v0.3.5 baseline remains at branch `ci/arise-0.3.0-live-sensors`, documentation commit `e4eebc0`, verified APK build `9843120`; v0.4.0 is developed on `ci/arise-0.4.0-pose`.
+
 > **0.3.5+8 Android Health Connect navigation candidate (CI and targeted Android device tests passed; limited tester handoff).** On Moto G73 Android 14, 0.3.4 installed and retrieved records after a manual grant, but direct navigation failed. ADB resolved and launched the public HEALTH_HOME_SETTINGS action. 0.3.5 tries the verified controller then the generic action in an external task, falls back to Android Settings if launch fails or no departure is observed, and checks the selected permission on return without reading records. Return via Back or Recents; explicitly tap Read latest record. Separate debug package `sensorpreview035` preserves earlier installations; it does not migrate their local ledgers. GitHub Actions run [51925964069](https://github.com/dashmilan37-png/Arise/actions/runs/51925964069) built the verified universal debug APK (34 Flutter tests, native navigation regression task, zero analysis issues). Moto G73 Android 14 direct navigation passed with ADB foreground evidence; tester confirmed successful permission refresh and historical Steps read, camera, motion, BMI, session photo and offline RPG checks. Movement accuracy was skipped, some lifecycle and privacy checks remain unverified, and no production-signed or iOS build has been validated.
 
 
@@ -35,6 +39,8 @@ flutter build apk --debug
 # On macOS
 flutter build ios --simulator
 ```
+
+For the isolated v0.4.0 debug package, build on branch `ci/arise-0.4.0-pose` with `ARISE_CI_SIDE_BY_SIDE=true` (PowerShell: `$env:ARISE_CI_SIDE_BY_SIDE='true'`). The branch workflow verifies package identity, universal ABIs, checksum, Flutter and native Android test tasks before uploading the candidate.
 
 ## Local API
 

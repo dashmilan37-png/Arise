@@ -10,6 +10,7 @@ import 'package:health/health.dart';
 import 'package:sensors_plus/sensors_plus.dart';
 
 import '../data/camera_input.dart';
+import '../domain/exercise_tracking.dart';
 import '../domain/health_read.dart';
 import '../domain/health_settings.dart';
 import '../domain/movement.dart';
@@ -24,7 +25,7 @@ class LiveScreen extends StatelessWidget {
       const Text('Use only the permissions you choose. These tools never change quest rewards. Measurements are not medical advice; the regular offline quests work without any sensors.'),
       const SizedBox(height: 16),
       for (final entry in const [
-        ('Workout movement tracking', 'Experimental camera movement cycles, not form verification.', '/live/workout', Icons.fitness_center),
+        ('Workout movement tracking', 'Choose a movement profile; experimental local cycle estimates and framing feedback.', '/live/workout', Icons.fitness_center),
         ('Food photo log', 'Capture a photo and add your own description in this session.', '/live/food', Icons.restaurant_outlined),
         ('Body assessment & BMI', 'Check camera framing; enter measured height and weight.', '/live/body', Icons.accessibility_new),
         ('Phone motion sensors', 'Foreground accelerometer and gyroscope readings.', '/live/motion', Icons.sensors),
@@ -49,10 +50,13 @@ class _LiveCameraScreenState extends State<LiveCameraScreen> with WidgetsBinding
   Future<void>? _frame, _closing;
   int _generation = 0;
   bool _opening = false, _photoBusy = false, _active = true;
-  bool _leftSide = true, _elbow = true;
-  final _counter = MovementCounter();
-  DateTime? _lastFrame;
-  double? _angle, _bmi;
+  bool _leftSide = true;
+  ExerciseMotionTracker _tracker = ExerciseMotionTracker(TrackedExercise.elbowBend);
+  final _captureClock = Stopwatch()..start();
+  int _trackingRevision = 0;
+  Duration? _lastFrame;
+  MotionFeedback? _feedback;
+  double? _bmi;
   int _visible = 0;
   String _status = 'Camera is off. Choose Start camera to grant access.';
   final _height = TextEditingController(), _weight = TextEditingController(), _foodName = TextEditingController();
@@ -100,10 +104,10 @@ class _LiveCameraScreenState extends State<LiveCameraScreen> with WidgetsBinding
       if (!_food) {
         await controller.startImageStream((image) {
           if (!mounted || token != _generation || !_active || _frame != null) return;
-          final now = DateTime.now();
-          if (_lastFrame != null && now.difference(_lastFrame!) < const Duration(milliseconds: 150)) return;
+          final now = _captureClock.elapsed;
+          if (_lastFrame != null && now - _lastFrame! < const Duration(milliseconds: 150)) return;
           _lastFrame = now;
-          _frame = _readFrame(image, controller, token).whenComplete(() => _frame = null);
+          _frame = _readFrame(image, controller, token, now, _trackingRevision).whenComplete(() => _frame = null);
         });
       }
       if (mounted && token == _generation) setState(() => _status = _food ? 'Camera ready. Capture a photo when you choose.' : 'Camera ready. Keep the required joints in view.');
@@ -125,34 +129,110 @@ class _LiveCameraScreenState extends State<LiveCameraScreen> with WidgetsBinding
     return item == null ? null : Landmark2D(item.x, item.y, item.likelihood);
   }
 
-  Future<void> _readFrame(CameraImage image, CameraController controller, int token) async {
+  ExercisePose? _exercisePose(Pose? pose) {
+    if (pose == null) return null;
+    final types = _leftSide
+        ? <TrackedJoint, PoseLandmarkType>{
+            TrackedJoint.shoulder: PoseLandmarkType.leftShoulder,
+            TrackedJoint.elbow: PoseLandmarkType.leftElbow,
+            TrackedJoint.wrist: PoseLandmarkType.leftWrist,
+            TrackedJoint.hip: PoseLandmarkType.leftHip,
+            TrackedJoint.knee: PoseLandmarkType.leftKnee,
+            TrackedJoint.ankle: PoseLandmarkType.leftAnkle,
+          }
+        : <TrackedJoint, PoseLandmarkType>{
+            TrackedJoint.shoulder: PoseLandmarkType.rightShoulder,
+            TrackedJoint.elbow: PoseLandmarkType.rightElbow,
+            TrackedJoint.wrist: PoseLandmarkType.rightWrist,
+            TrackedJoint.hip: PoseLandmarkType.rightHip,
+            TrackedJoint.knee: PoseLandmarkType.rightKnee,
+            TrackedJoint.ankle: PoseLandmarkType.rightAnkle,
+          };
+    final joints = <TrackedJoint, Landmark2D>{};
+    for (final entry in types.entries) {
+      final point = _landmark(pose, entry.value);
+      if (point != null) joints[entry.key] = point;
+    }
+    return ExercisePose(joints);
+  }
+
+  String _trackingStatus(MotionFeedback feedback) {
+    if (feedback.stage == MotionStage.paused) {
+      return switch (feedback.pauseReason) {
+        PauseReason.missingLandmarks => 'Tracking paused: required joints are missing or uncertain. Reframe or use offline practice.',
+        PauseReason.geometryMismatch => 'Tracking paused: view does not match the selected movement profile. Adjust camera placement or select another movement; this is not a form judgment.',
+        PauseReason.timing => 'Tracking paused: delayed or interrupted frames. Wait for a fresh view.',
+        _ => 'Tracking paused. Restart when ready.',
+      };
+    }
+    return switch (feedback.stage) {
+      MotionStage.findStart => 'Waiting for a recognizable start position. Do not force the range.',
+      MotionStage.ready => 'Start recognized. Move only within your comfortable range.',
+      MotionStage.returnToStart => 'Movement detected. Return comfortably to your start position if you choose.',
+      MotionStage.counted => 'Movement cycle estimated. This is not proof of correct form.',
+      MotionStage.paused => 'Tracking paused.',
+    };
+  }
+
+  String _exerciseLabel(TrackedExercise exercise) => switch (exercise) {
+    TrackedExercise.elbowBend => 'Gentle elbow bend',
+    TrackedExercise.wallPushUp => 'Wall push-up (preview)',
+    TrackedExercise.chairRise => 'Supported chair rise (preview)',
+  };
+
+  String _exerciseGuide(TrackedExercise exercise) => switch (exercise) {
+    TrackedExercise.elbowBend => 'Keep the selected shoulder, elbow, wrist and hip in view from the side. No weights are required.',
+    TrackedExercise.wallPushUp => 'Use a side view with the selected shoulder, elbow, wrist, hip and ankle visible. The camera cannot verify the wall or your stability.',
+    TrackedExercise.chairRise => 'Use a side view with the selected shoulder, hip, knee and ankle visible. The camera cannot verify the chair or your stability.',
+  };
+
+  Future<void> _readFrame(CameraImage image, CameraController controller, int token, Duration capturedAt, int revision) async {
     try {
       final input = cameraInput(image, controller);
       final detector = _detector;
       if (input == null || detector == null) {
-        _counter.disarm();
-        if (mounted && token == _generation) setState(() { _angle = null; _visible = 0; _status = 'Tracking paused: unsupported frame format.'; });
+        if (mounted && token == _generation && revision == _trackingRevision) {
+          setState(() {
+            _tracker.interrupt();
+            _feedback = null;
+            _visible = 0;
+            _status = 'Tracking paused: unsupported frame format.';
+          });
+        }
         return;
       }
       final poses = await detector.processImage(input);
       if (!mounted || token != _generation || !_active) return;
+      if (!_body && revision != _trackingRevision) return;
       final pose = poses.length == 1 ? poses.first : null;
       final framingTypes = [PoseLandmarkType.nose, PoseLandmarkType.leftShoulder, PoseLandmarkType.rightShoulder, PoseLandmarkType.leftHip, PoseLandmarkType.rightHip, PoseLandmarkType.leftKnee, PoseLandmarkType.rightKnee, PoseLandmarkType.leftAnkle, PoseLandmarkType.rightAnkle];
       final visible = pose == null ? 0 : framingTypes.where((type) => _landmark(pose, type)?.visible == true).length;
-      final types = _elbow
-          ? (_leftSide ? [PoseLandmarkType.leftShoulder, PoseLandmarkType.leftElbow, PoseLandmarkType.leftWrist] : [PoseLandmarkType.rightShoulder, PoseLandmarkType.rightElbow, PoseLandmarkType.rightWrist])
-          : (_leftSide ? [PoseLandmarkType.leftHip, PoseLandmarkType.leftKnee, PoseLandmarkType.leftAnkle] : [PoseLandmarkType.rightHip, PoseLandmarkType.rightKnee, PoseLandmarkType.rightAnkle]);
-      final points = pose == null ? <Landmark2D?>[] : types.map((type) => _landmark(pose, type)).toList();
-      final angle = points.length == 3 && points.every((point) => point != null) ? jointAngle(points[0]!, points[1]!, points[2]!) : null;
-      if (!_body) _counter.observe(angle, DateTime.now());
+      if (_body) {
+        setState(() {
+          _visible = visible;
+          _status = visible == framingTypes.length
+              ? 'Framing detected: major landmarks visible. This is not a posture or health diagnosis.'
+              : 'Frame your whole body if comfortable. Some landmarks are missing or uncertain.';
+        });
+        return;
+      }
+      // A slow native result is not evidence of the user's current position.
+      final feedback = _captureClock.elapsed - capturedAt > ExerciseMotionTracker.maxFrameGap
+          ? _tracker.interrupt(PauseReason.timing)
+          : _tracker.observe(_exercisePose(pose), capturedAt);
       setState(() {
-        _visible = visible;
-        _angle = angle;
-        _status = _body ? (visible == framingTypes.length ? 'Framing detected: major landmarks visible. This is not a posture or health diagnosis.' : 'Frame your whole body if comfortable. Some landmarks are missing or uncertain.') : (angle == null ? 'Tracking paused: selected joints are missing or uncertain.' : 'Selected joint visible. Cycle count is an experimental motion estimate.');
+        _feedback = feedback;
+        _status = _trackingStatus(feedback);
       });
     } catch (_) {
-      _counter.disarm();
-      if (mounted && token == _generation) setState(() { _angle = null; _visible = 0; _status = 'Tracking unavailable. No movement was counted.'; });
+      if (mounted && token == _generation && revision == _trackingRevision) {
+        setState(() {
+          _tracker.interrupt();
+          _feedback = null;
+          _visible = 0;
+          _status = 'Tracking unavailable. No movement was counted from this frame.';
+        });
+      }
     }
   }
 
@@ -163,7 +243,7 @@ class _LiveCameraScreenState extends State<LiveCameraScreen> with WidgetsBinding
     final controller = _camera;
     final detector = _detector;
     _camera = null; _detector = null;
-    _counter.disarm(); _lastFrame = null; _angle = null; _visible = 0;
+    _tracker.interrupt(); _lastFrame = null; _feedback = null; _visible = 0;
     if (update && mounted) setState(() => _status = 'Camera stopped. Start again when ready.');
     final task = () async {
       if (controller != null) {
@@ -214,20 +294,59 @@ class _LiveCameraScreenState extends State<LiveCameraScreen> with WidgetsBinding
   @override
   Widget build(BuildContext context) {
     final controller = _camera;
+    final canSelect = controller == null && !_opening && _closing == null;
     final title = _food ? 'Food photo log' : _body ? 'Body assessment & BMI' : 'Workout movement tracking';
     return Scaffold(appBar: AppBar(title: Text(title)), body: ListView(padding: const EdgeInsets.all(20), children: [
-      Text(_food ? 'Session-only photo log. Label the photo yourself; no automatic calorie estimate.' : _body ? 'Live body framing only. The camera cannot weigh you or calculate BMI from appearance.' : 'Experimental movement tracking. Counts are estimates, not proof of correct form or safety. Stop if uncomfortable, skip or choose recovery anytime.'),
+      Text(_food ? 'Session-only photo log. Label the photo yourself; no automatic calorie estimate.' : _body ? 'Live body framing only. The camera cannot weigh you or calculate BMI from appearance.' : 'Choose a movement profile. The camera estimates visible movement cycles, not exercise correctness or safety. No rewards depend on camera counts. Skip or choose recovery anytime.'),
+      if (!_food && !_body) ...[
+        const SizedBox(height: 12),
+        const Text('Movement profile'),
+        DropdownButton<TrackedExercise>(
+          isExpanded: true,
+          itemHeight: null,
+          value: _tracker.exercise,
+          items: TrackedExercise.values.map((exercise) => DropdownMenuItem(
+            value: exercise, child: Text(_exerciseLabel(exercise), maxLines: 2, overflow: TextOverflow.ellipsis),
+          )).toList(),
+          onChanged: canSelect ? (exercise) {
+            if (exercise == null) return;
+            setState(() {
+              _trackingRevision++;
+              _tracker = ExerciseMotionTracker(exercise);
+              _feedback = null;
+              _status = 'Profile selected. Start camera when ready.';
+            });
+          } : null,
+        ),
+        SwitchListTile(
+          title: const Text('Track left side'),
+          value: _leftSide,
+          onChanged: canSelect ? (value) => setState(() {
+            _trackingRevision++;
+            _leftSide = value;
+            _tracker.reset();
+            _feedback = null;
+          }) : null,
+        ),
+        Text(_exerciseGuide(_tracker.exercise)),
+        const Text('Select the profile and side before starting. Keep only one participant in view. Phone placement and image-plane angles affect estimates. Stop if uncomfortable; no range or count is mandatory.'),
+      ],
       const SizedBox(height: 14),
       if (controller != null && controller.value.isInitialized) AspectRatio(aspectRatio: 3/4, child: ClipRect(child: CameraPreview(controller))) else const AspectRatio(aspectRatio: 3/4, child: Card(child: Center(child: Icon(Icons.camera_alt_outlined, size: 60)))),
       Text(_status, semanticsLabel: _status),
       const SizedBox(height: 10),
       FilledButton(onPressed: _opening || _closing != null ? null : controller == null ? _start : _stop, child: Text(controller == null ? 'Start camera' : 'Stop camera')),
       if (!_food && !_body) ...[
-        SwitchListTile(title: const Text('Track elbow instead of knee'), value: _elbow, onChanged: (v) => setState(() { _elbow = v; _counter.reset(); _angle = null; })),
-        SwitchListTile(title: const Text('Track left side'), value: _leftSide, onChanged: (v) => setState(() { _leftSide = v; _counter.reset(); _angle = null; })),
-        Text('Movement cycles: ${_counter.count}', style: Theme.of(context).textTheme.headlineSmall),
-        Text('Approximate joint angle: ${_angle == null ? 'Unavailable' : '${_angle!.round()}°'}'),
-        OutlinedButton(onPressed: () => setState(_counter.reset), child: const Text('Reset movement count')),
+        Text('Movement cycles: ${_tracker.count}', style: Theme.of(context).textTheme.headlineSmall),
+        const Text('Session-only estimate. A missing or uncertain frame cancels the partial cycle, not previous counts or game progress.'),
+        Text('Approximate primary angle: ${_feedback?.primaryAngle?.round() ?? 'Unavailable'}'),
+        Text('Approximate supporting angle: ${_feedback?.supportingAngle?.round() ?? 'Unavailable'}'),
+        OutlinedButton(onPressed: () => setState(() {
+          _trackingRevision++;
+          _tracker.reset();
+          _feedback = null;
+          _status = controller == null ? 'Count reset. Start camera when ready.' : 'Count reset. Wait for a recognizable start.';
+        }), child: const Text('Reset movement count')),
       ],
       if (_body) ...[
         Text('Framing landmarks: $_visible / 9'),
