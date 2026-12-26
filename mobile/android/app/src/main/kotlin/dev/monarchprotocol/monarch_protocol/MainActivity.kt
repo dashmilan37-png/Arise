@@ -12,7 +12,8 @@ import java.io.File
 
 class MainActivity : FlutterFragmentActivity() {
     private fun tryStartSettings(intent: Intent): Boolean = try {
-        startActivity(intent)
+        // Mirror the successful ADB launch: open the external settings task.
+        startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         true
     } catch (_: ActivityNotFoundException) {
         false
@@ -28,20 +29,11 @@ class MainActivity : FlutterFragmentActivity() {
             .setMethodCallHandler { call, result ->
                 when (call.method) {
                     "openPermissions" -> {
-                        // Mirrors Jetpack HealthConnectClient.ACTION_HEALTH_CONNECT_SETTINGS.
-                        // The direct permission-management intent did not open on the
-                        // Android 14 test device. Use the supported Health Connect home.
-                        val intent = if (Build.VERSION.SDK_INT >= 34) {
-                            Intent("android.health.connect.action.HEALTH_HOME_SETTINGS")
-                        } else {
-                            Intent("androidx.health.ACTION_HEALTH_CONNECT_SETTINGS")
-                                .setPackage("com.google.android.apps.healthdata")
-                        }
-                        result.success(
-                            if (tryStartSettings(intent)) "health"
-                            else if (tryStartSettings(Intent(Settings.ACTION_SETTINGS))) "system"
-                            else "unavailable"
-                        )
+                        result.success(launchHealthSettings(Build.VERSION.SDK_INT) { action, packageName ->
+                            val intent = Intent(action)
+                            if (packageName != null) intent.setPackage(packageName)
+                            tryStartSettings(intent)
+                        })
                     }
                     "openAndroidSettings" -> result.success(
                         if (tryStartSettings(Intent(Settings.ACTION_SETTINGS))) "system" else "unavailable"

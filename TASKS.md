@@ -1,5 +1,13 @@
 # Development checklist
 
+## Android Health Connect 0.3.5+8 candidate
+- [x] Tester reported 0.3.4 archive and package verification, side-by-side installation, fallback launch and manual-grant record retrieval passed; direct manage-access navigation failed.
+- [x] Tester ADB confirmed HEALTH_HOME_SETTINGS resolves to the Google controller and starts with NEW_TASK on Moto G73/API 34; HEALTH_CONNECT_SETTINGS did not resolve. The source already used HOME, so exact failure cause is not proven.
+- [x] Implement external-task routing with provider/generic/system fallbacks, foreground departure watchdog and permission-only return refresh; add JVM routing and Dart state regressions. No new data scope or stored records.
+- [ ] Verify CI checks and APK integrity. Install separately and retest direct navigation, fallback, grant/revocation, same-process read and no-record paths on hardware.
+- [ ] Complete iOS and production release validation.
+
+
 ## Android-first live-device candidate 0.3.0+3
 - [x] Add isolated live-tool routes, camera permission, foreground motion streams, experimental pose-cycle algorithm, and BMI arithmetic from entered measurements (source candidate).
 - [x] Add temporary manually labelled food photo session and read-only Android Health Connect permissions/rationale (source candidate).

@@ -1,5 +1,8 @@
 # Monarch Protocol
 
+> **0.3.5+8 Android Health Connect navigation candidate (hardware retest pending).** On Moto G73 Android 14, 0.3.4 installed and retrieved records after a manual grant, but direct navigation failed. ADB resolved and launched the public HEALTH_HOME_SETTINGS action. 0.3.5 tries the verified controller then the generic action in an external task, falls back to Android Settings if launch fails or no departure is observed, and checks the selected permission on return without reading records. Return via Back or Recents; explicitly tap Read latest record. Separate debug package `sensorpreview035` preserves earlier installations; it does not migrate their local ledgers.
+
+
 > **0.3.4+7 Android Health Connect settings-launch fix (source candidate; build and hardware verification pending).** The 0.3.3 direct permission management button did not visibly open settings on Moto G73 5G (manual fail). 0.3.4 switches to the SDK-documented Health Connect home action and offers an explicit Android Settings fallback. Permission checks and foreground record reads remain separate.
 >
 > **0.3.3+6 Health Connect separate permission flow (CI, artifact verification, installation, denied read and already-granted historical record passed; first-grant handoff pending).** 0.3.2+5 built, installed and passed an automated already-granted historical record check on Moto G73 5G. The first-grant callback/loading issue remained. This candidate separates Android permission management from explicit record reading. See the evidence and remaining gates below.

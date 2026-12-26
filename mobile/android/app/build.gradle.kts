@@ -37,8 +37,8 @@ android {
             if (System.getenv("ARISE_CI_SIDE_BY_SIDE") == "true") {
                 // A fresh test package avoids debug-signature conflicts with
                 // the installed earlier previews and preserves their ledgers.
-                applicationIdSuffix = ".sensorpreview034"
-                manifestPlaceholders["appName"] = "Arise Sensor Preview 0.3.4"
+                applicationIdSuffix = ".sensorpreview035"
+                manifestPlaceholders["appName"] = "Arise Sensor Preview 0.3.5"
             }
         }
         release {
@@ -57,4 +57,8 @@ kotlin {
 
 flutter {
     source = "../.."
+}
+
+dependencies {
+    testImplementation("junit:junit:4.13.2")
 }

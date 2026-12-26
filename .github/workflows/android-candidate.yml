@@ -57,17 +57,26 @@ jobs:
           chmod +x android/gradlew
           flutter build apk --debug
           mkdir -p ../artifacts
-          cp build/app/outputs/flutter-apk/app-debug.apk ../artifacts/Arise-0.3.4-Sensor-Preview-debug.apk
+          cp build/app/outputs/flutter-apk/app-debug.apk ../artifacts/Arise-0.3.5-Sensor-Preview-debug.apk
           cp pubspec.lock ../artifacts/pubspec.lock
-          sha256sum ../artifacts/Arise-0.3.4-Sensor-Preview-debug.apk > ../artifacts/SHA256.txt
+          sha256sum ../artifacts/Arise-0.3.5-Sensor-Preview-debug.apk > ../artifacts/SHA256.txt
           AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -1)"
           test -x "$AAPT"
-          "$AAPT" dump badging ../artifacts/Arise-0.3.4-Sensor-Preview-debug.apk > ../artifacts/APK-info.txt
-          grep -F "package: name='dev.monarchprotocol.monarch_protocol.sensorpreview034' versionCode='7' versionName='0.3.4'" ../artifacts/APK-info.txt
+          "$AAPT" dump badging ../artifacts/Arise-0.3.5-Sensor-Preview-debug.apk > ../artifacts/APK-info.txt
+          grep -F "package: name='dev.monarchprotocol.monarch_protocol.sensorpreview035' versionCode='8' versionName='0.3.5'" ../artifacts/APK-info.txt
+          grep -F "'arm64-v8a'" ../artifacts/APK-info.txt
+          grep -F "'armeabi-v7a'" ../artifacts/APK-info.txt
+          grep -F "'x86_64'" ../artifacts/APK-info.txt
+          sha256sum -c ../artifacts/SHA256.txt
+      - name: Run native Android navigation regression tests
+        working-directory: mobile/android
+        env:
+          ARISE_CI_SIDE_BY_SIDE: 'true'
+        run: ./gradlew :app:testDebugUnitTest
       - name: Upload validated test build
         uses: actions/upload-artifact@v4
         with:
-          name: Arise-0.3.4-Sensor-Preview
+          name: Arise-0.3.5-Sensor-Preview
           path: artifacts/
           if-no-files-found: error
           retention-days: 14
