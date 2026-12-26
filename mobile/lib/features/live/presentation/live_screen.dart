@@ -359,10 +359,12 @@ class _HealthRecordsScreenState extends State<HealthRecordsScreen> with WidgetsB
       if (target != 'health' && target != 'system' && !_settingsDeparture) _settingsVisitPending = false;
       setState(() => _status = healthSettingsStatus(target));
     } catch (_) {
-      if (mounted) setState(() {
-        if (!_settingsDeparture) _settingsVisitPending = false;
-        _status = healthSettingsStatus(null);
-      });
+      if (mounted) {
+        setState(() {
+          if (!_settingsDeparture) _settingsVisitPending = false;
+          _status = healthSettingsStatus(null);
+        });
+      }
     } finally {
       if (mounted) {
         setState(() => _openingSettings = false);
@@ -375,7 +377,9 @@ class _HealthRecordsScreenState extends State<HealthRecordsScreen> with WidgetsB
 
   Future<void> _refreshPermission() async {
     if (!_settingsVisitPending || !_settingsDeparture || !_foreground ||
-        !mounted || _busy || _openingSettings || _refreshingPermission || _restartRequired) return;
+        !mounted || _busy || _openingSettings || _refreshingPermission || _restartRequired) {
+      return;
+    }
     _settingsVisitPending = false;
     final token = ++_generation;
     final type = _types[_selection]!;
