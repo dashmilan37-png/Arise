@@ -1,0 +1,18 @@
+# Arise 0.4.1+10 — pose reliability candidate
+
+## Evidence and limits
+
+0.4.0+9 Android build `4b08680`, CI run `52303342772`, passed 51 Flutter tests and was installed separately on Moto G73/API 34. The initial smoke test and follow-up camera lifecycle check passed; the first elbow-bend trial recorded six manually observed full cycles and zero estimated cycles. The tester then described the reading appearing briefly and stopping without increasing the count. The exact affected joint, phase, frame format, timing or profile geometry is unknown. This does not establish general device accuracy. See [the 0.4.0 evidence](POSE_TRACKING_CANDIDATE.md).
+
+## Changes under test
+
+- Isolated branch `ci/arise-0.4.1-pose`, version `0.4.1+10`, Android debug package `dev.monarchprotocol.monarch_protocol.sensorpreview041`. Do not replace or migrate any earlier package/ledger. iOS source remains compatible in intent; no iOS build evidence.
+- Elbow-bend phase dwell now requires two confident observations spaced at least 150 ms rather than three at 250 ms. This is an engineering recognition adjustment, not a recommended exercise speed or range. Stable start/end/start and minimum 400 ms return interval still required. Wall/chair requirements remain unchanged. No change to confidence or angle thresholds.
+- For elbow bend alone, a single partial-landmark dropout can suspend existing evidence only if the detector still returns one pose, exactly one required joint is absent or moderately low-confidence, the other three are confident, coordinates/confidence values are valid, and the next confident observation is within 450 ms of the preceding confident observation. An uncertain observation does not provide phase evidence or increase the count. Repeated uncertainty, excessive gap, severe or invalid confidence, no pose, mismatched geometry, lifecycle interruption, reset, and out-of-order data discard partial evidence. Completed counts remain local session estimates.
+- Display live phase evidence and retain only a coarse last interruption label while the workout screen is open. This makes brief interruptions inspectable after stopping the camera without data collection. A new session, side/profile selection, or explicit reset clears the label. No images, personal identifiers, health values, telemetry upload, or progression/XP changes.
+
+## New regression and device gates
+
+Synthetic Dart tests cover two confirmed observations and dwell, single partial dropout recovery, consecutive or late dropout, invalid or very low confidence, multiple missing joints and wrong profile, no hidden cycle, stop/reset during dropout and unchanged other profile requirements. Existing false-count and interruption regressions remain. Widget test checks default diagnostic text. CI must pass analyzer, all tests, universal APK build, native navigation regression and package/ABI/checksum verification; compilation is pending.
+
+On a consenting tester's device, compare a small comfortable manual cycle count with the estimate, note the coarse last interruption text after stopping the camera, and report the result without images or health values. If recognition remains unreliable, preserve the failure and use a different consenting, accessible test setup rather than directing the user to force an angle or cadence. Also repeat no-person, stillness, wrong-profile, interruption/reset, camera shutdown, prior-package preservation, health/game regression and multi-device/accessibility checks. The prior failure remains unresolved until the candidate passes a voluntary physical retest. No clinical, correct-form, safety, or broad accuracy claims.

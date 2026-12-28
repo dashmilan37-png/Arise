@@ -21,6 +21,11 @@ ExercisePose arm({required bool bent}) => ExercisePose({
   ankle: point(0, 20),
 });
 
+ExercisePose uncertainArm({double confidence = .65}) => ExercisePose({
+  ...arm(bent: true).joints,
+  wrist: point(5, 5, confidence),
+});
+
 ExercisePose wall({required bool bent}) => ExercisePose({
   shoulder: point(0, 0),
   elbow: point(5, 0),
@@ -191,6 +196,132 @@ void main() {
     f.frames(arm(bent: true), count: 1);
     f.start();
     expect(f.tracker.count, 0);
+  });
+
+  test('elbow bend accepts two confident observations with adequate dwell', () {
+    final f = Fixture(TrackedExercise.elbowBend);
+    const step = Duration(milliseconds: 220);
+    final start = f.frames(arm(bent: false), count: 2, step: step);
+    expect(start.stage, MotionStage.ready);
+    expect(start.phase, PosePhase.start);
+    expect(start.confirmedSamples, 2);
+    final end = f.frames(arm(bent: true), count: 2, step: step);
+    expect(end.stage, MotionStage.returnToStart);
+    expect(end.count, 0);
+    f.frames(arm(bent: false), count: 2, step: step);
+    expect(f.tracker.count, 1);
+  });
+
+  test('single short partial landmark dropout can recover a phase', () {
+    final f = Fixture(TrackedExercise.elbowBend);
+    f.start();
+    f.frames(arm(bent: true), count: 1);
+    final pause = f.frames(uncertainArm(), count: 1);
+    expect(pause.stage, MotionStage.paused);
+    expect(pause.pauseReason, PauseReason.briefLandmarkDropout);
+    expect(pause.count, 0);
+    expect(pause.confirmedSamples, 0);
+    final resumed = f.frames(arm(bent: true), count: 1);
+    expect(resumed.stage, MotionStage.returnToStart);
+    expect(resumed.confirmedSamples, 2);
+    expect(resumed.count, 0);
+    f.start();
+    expect(f.tracker.count, 1);
+  });
+
+  test('two consecutive uncertain samples cancel the partial cycle', () {
+    final f = Fixture(TrackedExercise.elbowBend);
+    f.start();
+    f.end();
+    expect(f.frames(uncertainArm(), count: 1).pauseReason,
+        PauseReason.briefLandmarkDropout);
+    expect(f.frames(uncertainArm(), count: 1).pauseReason,
+        PauseReason.missingLandmarks);
+    f.start();
+    expect(f.tracker.count, 0);
+  });
+
+  test('one absent joint can suspend but not supply a phase observation', () {
+    final f = Fixture(TrackedExercise.elbowBend);
+    final joints = Map<TrackedJoint, Landmark2D>.of(arm(bent: true).joints)
+      ..remove(wrist);
+    f.start();
+    f.frames(arm(bent: true), count: 1);
+    final pause = f.frames(ExercisePose(joints), count: 1);
+    expect(pause.pauseReason, PauseReason.briefLandmarkDropout);
+    expect(pause.count, 0);
+    f.start();
+    // Only one confident end frame was ever observed; no end phase exists.
+    expect(f.tracker.count, 0);
+  });
+
+  test('late recovery after partial dropout cancels the partial cycle', () {
+    final f = Fixture(TrackedExercise.elbowBend);
+    f.start();
+    f.end();
+    f.frames(uncertainArm(), count: 1);
+    f.at += const Duration(milliseconds: 300);
+    f.start();
+    expect(f.tracker.count, 0);
+  });
+
+  test('very low confidence and invalid landmarks cannot suspend a cycle', () {
+    for (final pose in [uncertainArm(confidence: .2), uncertainArm(confidence: double.nan)]) {
+      final f = Fixture(TrackedExercise.elbowBend);
+      f.start();
+      f.end();
+      final pause = f.frames(pose, count: 1);
+      expect(pause.pauseReason, PauseReason.missingLandmarks);
+      f.start();
+      expect(f.tracker.count, 0);
+    }
+  });
+
+  test('multiple missing landmarks and wrong profile still disarm elbow bend', () {
+    final multiple = ExercisePose({shoulder: point(0, 0), elbow: point(0, 5)});
+    for (final pose in [multiple, wall(bent: true)]) {
+      final f = Fixture(TrackedExercise.elbowBend);
+      f.start();
+      f.end();
+      expect(f.frames(pose, count: 1).stage, MotionStage.paused);
+      f.start();
+      expect(f.tracker.count, 0);
+    }
+  });
+
+  test('a hidden movement end never counts and dropout does not create evidence', () {
+    final f = Fixture(TrackedExercise.elbowBend);
+    f.start();
+    f.frames(uncertainArm(), count: 4);
+    f.start();
+    expect(f.tracker.count, 0);
+  });
+
+  test('stop and reset discard suspended elbow evidence', () {
+    for (final reset in [false, true]) {
+      final f = Fixture(TrackedExercise.elbowBend);
+      f.start();
+      f.end();
+      f.frames(uncertainArm(), count: 1);
+      if (reset) {
+        f.tracker.reset();
+      } else {
+        f.tracker.interrupt();
+      }
+      f.start();
+      expect(f.tracker.count, 0);
+    }
+  });
+
+  test('wall and chair profiles keep three sample phase requirement', () {
+    for (final exercise in [TrackedExercise.wallPushUp, TrackedExercise.chairRise]) {
+      final f = Fixture(exercise);
+      expect(f.tracker.requiredSamples, 3);
+      f.start();
+      f.frames(sample(exercise, bent: true), count: 2);
+      f.start();
+      expect(f.tracker.count, 0);
+    }
   });
 
   test('camera frame gap cancels a partial repetition', () {

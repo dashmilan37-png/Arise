@@ -56,6 +56,7 @@ class _LiveCameraScreenState extends State<LiveCameraScreen> with WidgetsBinding
   int _trackingRevision = 0;
   Duration? _lastFrame;
   MotionFeedback? _feedback;
+  String? _lastTrackingPause;
   double? _bmi;
   int _visible = 0;
   String _status = 'Camera is off. Choose Start camera to grant access.';
@@ -82,7 +83,7 @@ class _LiveCameraScreenState extends State<LiveCameraScreen> with WidgetsBinding
   Future<void> _start() async {
     if (_opening || _camera != null || _closing != null) return;
     final token = ++_generation;
-    setState(() { _opening = true; _status = 'Opening camera…'; });
+    setState(() { _opening = true; _lastTrackingPause = null; _status = 'Opening camera…'; });
     CameraController? candidate;
     PoseDetector? detector;
     try {
@@ -160,6 +161,7 @@ class _LiveCameraScreenState extends State<LiveCameraScreen> with WidgetsBinding
     if (feedback.stage == MotionStage.paused) {
       return switch (feedback.pauseReason) {
         PauseReason.missingLandmarks => 'Tracking paused: required joints are missing or uncertain. Reframe or use offline practice.',
+        PauseReason.briefLandmarkDropout => 'Tracking briefly paused: a joint is uncertain. Wait for a fresh view; nothing was counted from this frame.',
         PauseReason.geometryMismatch => 'Tracking paused: view does not match the selected movement profile. Adjust camera placement or select another movement; this is not a form judgment.',
         PauseReason.timing => 'Tracking paused: delayed or interrupted frames. Wait for a fresh view.',
         _ => 'Tracking paused. Restart when ready.',
@@ -171,6 +173,24 @@ class _LiveCameraScreenState extends State<LiveCameraScreen> with WidgetsBinding
       MotionStage.returnToStart => 'Movement detected. Return comfortably to your start position if you choose.',
       MotionStage.counted => 'Movement cycle estimated. This is not proof of correct form.',
       MotionStage.paused => 'Tracking paused.',
+    };
+  }
+
+  String _pauseLabel(PauseReason? reason) => switch (reason) {
+    PauseReason.briefLandmarkDropout => 'Brief partial landmark loss',
+    PauseReason.missingLandmarks => 'Missing or uncertain landmarks',
+    PauseReason.geometryMismatch => 'Profile geometry not recognized',
+    PauseReason.timing => 'Delayed or interrupted frames',
+    _ => 'Tracking interrupted',
+  };
+
+  String _phaseLabel(MotionFeedback? feedback) {
+    if (feedback == null) return 'Waiting for usable evidence';
+    return switch (feedback.phase) {
+      PosePhase.start => 'Start-position evidence: ${feedback.confirmedSamples}/${_tracker.requiredSamples}',
+      PosePhase.end => 'Movement-end evidence: ${feedback.confirmedSamples}/${_tracker.requiredSamples}',
+      PosePhase.transition => 'Transition observed',
+      _ => 'Waiting for usable evidence',
     };
   }
 
@@ -196,6 +216,7 @@ class _LiveCameraScreenState extends State<LiveCameraScreen> with WidgetsBinding
             _tracker.interrupt();
             _feedback = null;
             _visible = 0;
+            _lastTrackingPause = 'Unsupported frame format';
             _status = 'Tracking paused: unsupported frame format.';
           });
         }
@@ -223,6 +244,9 @@ class _LiveCameraScreenState extends State<LiveCameraScreen> with WidgetsBinding
       setState(() {
         _feedback = feedback;
         _status = _trackingStatus(feedback);
+        if (feedback.stage == MotionStage.paused) {
+          _lastTrackingPause = _pauseLabel(feedback.pauseReason);
+        }
       });
     } catch (_) {
       if (mounted && token == _generation && revision == _trackingRevision) {
@@ -230,6 +254,7 @@ class _LiveCameraScreenState extends State<LiveCameraScreen> with WidgetsBinding
           _tracker.interrupt();
           _feedback = null;
           _visible = 0;
+          _lastTrackingPause = 'Pose tracker unavailable';
           _status = 'Tracking unavailable. No movement was counted from this frame.';
         });
       }
@@ -313,6 +338,7 @@ class _LiveCameraScreenState extends State<LiveCameraScreen> with WidgetsBinding
             setState(() {
               _trackingRevision++;
               _tracker = ExerciseMotionTracker(exercise);
+              _lastTrackingPause = null;
               _feedback = null;
               _status = 'Profile selected. Start camera when ready.';
             });
@@ -325,6 +351,7 @@ class _LiveCameraScreenState extends State<LiveCameraScreen> with WidgetsBinding
             _trackingRevision++;
             _leftSide = value;
             _tracker.reset();
+            _lastTrackingPause = null;
             _feedback = null;
           }) : null,
         ),
@@ -338,12 +365,15 @@ class _LiveCameraScreenState extends State<LiveCameraScreen> with WidgetsBinding
       FilledButton(onPressed: _opening || _closing != null ? null : controller == null ? _start : _stop, child: Text(controller == null ? 'Start camera' : 'Stop camera')),
       if (!_food && !_body) ...[
         Text('Movement cycles: ${_tracker.count}', style: Theme.of(context).textTheme.headlineSmall),
-        const Text('Session-only estimate. A missing or uncertain frame cancels the partial cycle, not previous counts or game progress.'),
+        const Text('Session-only estimate. Uncertain frames never count. A sustained interruption cancels the partial cycle, not previous counts or game progress.'),
+        Text(_phaseLabel(_feedback)),
+        Text('Last tracking interruption: ${_lastTrackingPause ?? 'None in this session'}'),
         Text('Approximate primary angle: ${_feedback?.primaryAngle?.round() ?? 'Unavailable'}'),
         Text('Approximate supporting angle: ${_feedback?.supportingAngle?.round() ?? 'Unavailable'}'),
         OutlinedButton(onPressed: () => setState(() {
           _trackingRevision++;
           _tracker.reset();
+          _lastTrackingPause = null;
           _feedback = null;
           _status = controller == null ? 'Count reset. Start camera when ready.' : 'Count reset. Wait for a recognizable start.';
         }), child: const Text('Reset movement count')),

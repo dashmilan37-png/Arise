@@ -30,6 +30,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(start, findsOneWidget);
     expect(find.text('Stop camera'), findsNothing);
+    final interruption = find.text('Last tracking interruption: None in this session');
+    await tester.scrollUntilVisible(interruption, 180, scrollable: find.byType(Scrollable).first);
+    expect(interruption, findsOneWidget);
   });
 
   testWidgets('profile and camera controls remain accessible on a small large-text screen', (tester) async {

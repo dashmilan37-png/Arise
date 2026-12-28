@@ -1,5 +1,13 @@
 # Development checklist
 
+## Android pose reliability 0.4.1+10 (separate branch)
+- [x] Record failed 0.4.0 elbow count (6 manual, 0 estimated) and follow-up tester observation of fleeting recognition that stops without increasing the count. Exact cause unconfirmed; keep 0.4.0 and earlier packages intact.
+- [x] Implement elbow-only two-sample/150 ms dwell and single bounded partial landmark dropout suspension; preserve confident phase evidence requirements, strict complete-pose loss, geometry, invalid timestamps, lifecycle and other-profile safeguards.
+- [x] Add transient phase evidence and retained last interruption label, reset on new session/profile/side or explicit reset; no images or records stored, no XP changes.
+- [x] Add regression source for short/late/repeated dropout, low likelihood, invalid/missing data, phase dwell, no hidden counts, interruption/reset and unchanged other profile requirements; add widget check for the diagnostics label.
+- [ ] Run locked dependency resolution, static analysis, all Flutter tests, native Android regression task and isolated universal APK build in CI; locally Flutter/Dart/Java unavailable.
+- [ ] Verify 0.4.1+10 side-by-side installation and retest counts/false positives and all lifecycle gates voluntarily; compare actual/estimated cycles and coarse interruption reason. No proven accuracy until verified on devices.
+
 ## Android pose preview 0.4.0+9 (separate branch)
 - [x] Preserve verified 0.3.5+8 baseline, previous package IDs and existing iOS source by branching from e4eebc0.
 - [x] Research ML Kit pose landmarks, in-frame likelihood, stream detection, angle heuristics and classifier limitations; use original deterministic profile-specific geometry and monotonic dwell tracking instead of unvalidated learned classification.

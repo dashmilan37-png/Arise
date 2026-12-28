@@ -2,7 +2,7 @@ name: Arise Android candidate build
 on:
   push:
     branches:
-      - ci/arise-0.4.0-pose
+      - ci/arise-0.4.1-pose
   workflow_dispatch:
 
 permissions:
@@ -57,13 +57,13 @@ jobs:
           chmod +x android/gradlew
           flutter build apk --debug
           mkdir -p ../artifacts
-          cp build/app/outputs/flutter-apk/app-debug.apk ../artifacts/Arise-0.4.0-Pose-Preview-debug.apk
+          cp build/app/outputs/flutter-apk/app-debug.apk ../artifacts/Arise-0.4.1-Pose-Preview-debug.apk
           cp pubspec.lock ../artifacts/pubspec.lock
-          sha256sum ../artifacts/Arise-0.4.0-Pose-Preview-debug.apk > ../artifacts/SHA256.txt
+          sha256sum ../artifacts/Arise-0.4.1-Pose-Preview-debug.apk > ../artifacts/SHA256.txt
           AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -1)"
           test -x "$AAPT"
-          "$AAPT" dump badging ../artifacts/Arise-0.4.0-Pose-Preview-debug.apk > ../artifacts/APK-info.txt
-          grep -F "package: name='dev.monarchprotocol.monarch_protocol.sensorpreview040' versionCode='9' versionName='0.4.0'" ../artifacts/APK-info.txt
+          "$AAPT" dump badging ../artifacts/Arise-0.4.1-Pose-Preview-debug.apk > ../artifacts/APK-info.txt
+          grep -F "package: name='dev.monarchprotocol.monarch_protocol.sensorpreview041' versionCode='10' versionName='0.4.1'" ../artifacts/APK-info.txt
           grep -F "'arm64-v8a'" ../artifacts/APK-info.txt
           grep -F "'armeabi-v7a'" ../artifacts/APK-info.txt
           grep -F "'x86_64'" ../artifacts/APK-info.txt
@@ -76,7 +76,7 @@ jobs:
       - name: Upload validated test build
         uses: actions/upload-artifact@v4
         with:
-          name: Arise-0.4.0-Pose-Preview
+          name: Arise-0.4.1-Pose-Preview
           path: artifacts/
           if-no-files-found: error
           retention-days: 14

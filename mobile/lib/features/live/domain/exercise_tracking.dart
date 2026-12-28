@@ -7,7 +7,13 @@ enum TrackedJoint { shoulder, elbow, wrist, hip, knee, ankle }
 
 enum PosePhase { start, end, transition, uncertain }
 
-enum PauseReason { missingLandmarks, geometryMismatch, timing, interrupted }
+enum PauseReason {
+  missingLandmarks,
+  briefLandmarkDropout,
+  geometryMismatch,
+  timing,
+  interrupted,
+}
 
 enum MotionStage { paused, findStart, ready, returnToStart, counted }
 
@@ -133,6 +139,8 @@ class MotionFeedback {
     this.primaryAngle,
     this.supportingAngle,
     this.pauseReason,
+    this.phase,
+    this.confirmedSamples = 0,
   });
 
   final int count;
@@ -140,17 +148,51 @@ class MotionFeedback {
   final double? primaryAngle;
   final double? supportingAngle;
   final PauseReason? pauseReason;
+  final PosePhase? phase;
+  final int confirmedSamples;
+}
+
+/// Only a partial, finite elbow-bend pose with one uncertain landmark can
+/// suspend an already observed phase. These coordinates never count as a
+/// phase observation. A missing pose, invalid coordinate, or multiple lost
+/// landmarks must immediately clear the partial cycle.
+bool _isBriefElbowDropout(ExercisePose? pose) {
+  if (pose == null) return false;
+  const requiredJoints = [
+    TrackedJoint.shoulder,
+    TrackedJoint.elbow,
+    TrackedJoint.wrist,
+    TrackedJoint.hip,
+  ];
+  var missing = 0;
+  for (final joint in requiredJoints) {
+    final point = pose.joints[joint];
+    if (point == null) {
+      missing++;
+      continue;
+    }
+    if (!point.x.isFinite || !point.y.isFinite ||
+        !point.confidence.isFinite || point.confidence < .5 ||
+        point.confidence > 1) {
+      return false;
+    }
+    if (!point.visible) missing++;
+  }
+  return missing == 1;
 }
 
 /// Dwell-based start → end → start tracker for monotonic capture timestamps.
 /// Stable observations, not inference completion times, establish a phase.
-/// Invalid/occluded/slow or interrupted input cancels only the partial cycle.
+/// Invalid/occluded/slow or interrupted input cancels only the partial cycle;
+/// one narrowly bounded partial elbow-landmark dropout can suspend evidence.
 /// Completed estimates remain visible and never feed the game reward ledger.
 class ExerciseMotionTracker {
   ExerciseMotionTracker(this.exercise);
 
   final TrackedExercise exercise;
   static const minDwell = Duration(milliseconds: 250);
+  static const elbowMinDwell = Duration(milliseconds: 150);
+  static const maxElbowDropout = Duration(milliseconds: 450);
   static const maxFrameGap = Duration(milliseconds: 1100);
   static const minReturnDuration = Duration(milliseconds: 400);
   static const maxReturnDuration = Duration(seconds: 12);
@@ -163,6 +205,13 @@ class ExerciseMotionTracker {
   PosePhase? _candidate;
   Duration? _candidateSince;
   int _candidateFrames = 0;
+  Duration? _lastConfident;
+  bool _suspended = false;
+
+  int get requiredSamples => exercise == TrackedExercise.elbowBend ? 2 : 3;
+  Duration get _requiredDwell => exercise == TrackedExercise.elbowBend
+      ? elbowMinDwell
+      : minDwell;
 
   void _clearCandidate() {
     _candidate = null;
@@ -173,6 +222,8 @@ class ExerciseMotionTracker {
   void _clearPartial() {
     _armed = false;
     _bendTime = null;
+    _lastConfident = null;
+    _suspended = false;
     _clearCandidate();
   }
 
@@ -199,7 +250,8 @@ class ExerciseMotionTracker {
       return false;
     }
     _candidateFrames++;
-    return _candidateFrames >= 3 && at - _candidateSince! >= minDwell;
+    return _candidateFrames >= requiredSamples &&
+        at - _candidateSince! >= _requiredDwell;
   }
 
   MotionFeedback observe(ExercisePose? pose, Duration at) {
@@ -220,6 +272,22 @@ class ExerciseMotionTracker {
     _last = at;
     final evaluation = evaluateExercise(exercise, pose);
     if (evaluation.phase == PosePhase.uncertain) {
+      final lastConfident = _lastConfident;
+      final maySuspend = exercise == TrackedExercise.elbowBend &&
+          evaluation.pauseReason == PauseReason.missingLandmarks &&
+          !_suspended &&
+          lastConfident != null &&
+          at - lastConfident <= maxElbowDropout &&
+          (_armed || _candidate != null) &&
+          _isBriefElbowDropout(pose);
+      if (maySuspend) {
+        _suspended = true;
+        return MotionFeedback(
+          count: _count,
+          stage: MotionStage.paused,
+          pauseReason: PauseReason.briefLandmarkDropout,
+        );
+      }
       _clearPartial();
       return MotionFeedback(
         count: _count,
@@ -229,10 +297,19 @@ class ExerciseMotionTracker {
         supportingAngle: evaluation.supportingAngle,
       );
     }
+    // A single brief dropout may suspend already accepted evidence, but the
+    // next observation must be fresh. No low-confidence angle is ever used.
+    if (_suspended) {
+      if (at - _lastConfident! > maxElbowDropout) {
+        _clearPartial();
+      }
+      _suspended = false;
+    }
     final bend = _bendTime;
     if (bend != null && at - bend > maxReturnDuration) {
       _clearPartial();
     }
+    _lastConfident = at;
 
     var counted = false;
     if (evaluation.phase == PosePhase.transition) {
@@ -263,6 +340,10 @@ class ExerciseMotionTracker {
       stage: stage,
       primaryAngle: evaluation.primaryAngle,
       supportingAngle: evaluation.supportingAngle,
+      phase: evaluation.phase,
+      confirmedSamples: _candidateFrames < requiredSamples
+          ? _candidateFrames
+          : requiredSamples,
     );
   }
 }
