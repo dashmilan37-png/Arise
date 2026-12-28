@@ -1,6 +1,6 @@
 # Arise 0.4.0+9 — movement recognition preview
 
-**Status (28 December 2026):** CI and side-by-side Android installation passed; initial device camera and uncertainty smoke tests passed. All three deliberate movement trials and the camera stop/background check were skipped; accuracy and lifecycle acceptance remain pending. No clinical, injury prevention, safe form, automatic exercise recognition or sensor-verified reward claims.
+**Status:** CI and side-by-side Android installation passed; initial device camera and uncertainty smoke tests passed. The tester subsequently reported that camera stop/background succeeded and the camera did not automatically restart. All three deliberate movement trials remain inconclusive. No clinical, injury prevention, safe form, automatic exercise recognition or sensor-verified reward claims.
 
 ## Research and design
 
@@ -54,7 +54,9 @@ CI on `ci/arise-0.4.0-pose`: locked dependencies, Flutter analyze, all Flutter t
 | Camera stop/background | INCONCLUSIVE — skipped |
 | Profile change | MANUAL PASS |
 
-**Next gate:** verify camera shutdown/background without requiring exercise, then optional known-count trials for each accessible profile with consenting testers; record mismatches and skips, never force an angle or exercise. iOS build/device validation and the remaining 0.4.0 health, game, privacy and accessibility regression checks are pending. No source or APK change is implied by these documentation results.
+**Follow-up camera lifecycle test:** The tester reported that the camera stopped correctly and did not restart automatically. Record this as a MANUAL PASS for the previously skipped stop/background check; the original CSV remains unchanged and no additional ADB confirmation is claimed. Updated cumulative device status: one ADB-confirmed pass, six manual passes, three inconclusive movement trials and zero observed failures. This is not a full UAT pass.
+
+**Next gate:** optional known-count trials for each accessible profile with consenting testers; record mismatches and skips, never force an angle or exercise. Broader lifecycle and privacy validation, iOS build/device validation, and the remaining 0.4.0 health, game, privacy and accessibility regression checks are pending. No source or APK change is implied by these documentation results.
 
 ### Controlled device protocol
 

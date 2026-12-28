@@ -8,6 +8,7 @@
 - [x] CI run 52303342772 at 4b08680: locked dependency resolution, zero analyzer issues, 51 Flutter tests, universal debug APK and native navigation regression task passed. Artifact ZIP and embedded APK hash independently verified locally; all three expected ABIs present.
 - [x] Install separate 0.4.0+9 on Moto G73/API 34; tester-provided installer output confirms original and prior preview package versions unchanged and new app launched.
 - [x] Initial device smoke checks: camera starts, absent/uncertain pose, stillness, interruption/reset and profile change manually passed (28 December 2026). Three movement accuracy trials and camera stop/background skipped; no full UAT pass. See POSE_TRACKING_CANDIDATE.md.
+- [x] Follow-up tester observation: camera stopped correctly and did not restart automatically. Manual pass; original CSV skip preserved, no separate ADB confirmation. Three movement trials remain inconclusive.
 - [ ] Run deliberate device accuracy and uncertainty tests on consenting users in controlled settings; verify camera permission/stop/background and health/game regressions; obtain exercise safety review. No validated safe-form or injury-prevention claim.
 - [ ] Complete broader multi-device and iOS testing, accessibility, privacy and production gates.
 
