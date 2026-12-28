@@ -1,6 +1,6 @@
 # Arise 0.4.0+9 — movement recognition preview
 
-**Status:** CI and side-by-side Android installation passed; initial device camera and uncertainty smoke tests passed. The tester subsequently reported that camera stop/background succeeded and the camera did not automatically restart. All three deliberate movement trials remain inconclusive. No clinical, injury prevention, safe form, automatic exercise recognition or sensor-verified reward claims.
+**Status:** CI and side-by-side Android installation passed; initial device camera and uncertainty smoke tests and follow-up camera stop/background passed. The first deliberate gentle elbow bend trial failed (6 manually observed cycles, 0 camera estimates); other movement profiles remain inconclusive. Recognition accuracy is not accepted. No clinical, injury prevention, safe form, automatic exercise recognition or sensor-verified reward claims.
 
 ## Research and design
 
@@ -54,9 +54,13 @@ CI on `ci/arise-0.4.0-pose`: locked dependencies, Flutter analyze, all Flutter t
 | Camera stop/background | INCONCLUSIVE — skipped |
 | Profile change | MANUAL PASS |
 
-**Follow-up camera lifecycle test:** The tester reported that the camera stopped correctly and did not restart automatically. Record this as a MANUAL PASS for the previously skipped stop/background check; the original CSV remains unchanged and no additional ADB confirmation is claimed. Updated cumulative device status: one ADB-confirmed pass, six manual passes, three inconclusive movement trials and zero observed failures. This is not a full UAT pass.
+**Follow-up camera lifecycle test:** The tester reported that the camera stopped correctly and did not restart automatically. Record this as a MANUAL PASS for the previously skipped stop/background check; the original CSV remains unchanged and no additional ADB confirmation is claimed.
 
-**Next gate:** optional known-count trials for each accessible profile with consenting testers; record mismatches and skips, never force an angle or exercise. Broader lifecycle and privacy validation, iOS build/device validation, and the remaining 0.4.0 health, game, privacy and accessibility regression checks are pending. No source or APK change is implied by these documentation results.
+**Follow-up gentle elbow bend trial:** The tester manually counted 6 complete cycles, while the app displayed 0. MANUAL FAIL for this trial; absolute counting error 6, complete undercount in this trial. The original CSV remains unchanged; neither sensor telemetry nor an independently observed movement sequence was supplied. Updated cumulative device status: one ADB-confirmed pass, six manual passes, one manual failure and two inconclusive movement profiles. No broader accuracy estimate is justified.
+
+**Triage:** The synthetic fixtures exercised idealized geometry, not physical-device throughput or user-specific framing. The code requires the selected shoulder, elbow, wrist and hip with confidence >= 0.75, a supporting image-plane angle <= 55 degrees, and stable start/end/start observations (start >= 150 degrees, end <= 100 degrees, three consecutive observations and >= 250 ms dwell). The stream throttles accepted capture timestamps to >= 150 ms apart and discards results/gaps over 1100 ms; any uncertain intermediate frame cancels the partial cycle. These engineering gates are plausible sources of undercount, but the failed trial alone does not identify which gate rejected it. Ask for the existing on-screen status and selected-side/framing information before deciding on a fix. Do not advise a user to force a range, lower confidence blindly, or treat the gates as form standards.
+
+**Next gate:** investigate the observed elbow-bend undercount using non-image diagnostics, add targeted regressions and retest voluntarily before promoting a new candidate. Other optional known-count trials should record mismatches and skips, never force an angle or exercise. Broader lifecycle and privacy validation, iOS build/device validation, and the remaining 0.4.0 health, game, privacy and accessibility regression checks are pending. No source or APK change is implied by these documentation results.
 
 ### Controlled device protocol
 
