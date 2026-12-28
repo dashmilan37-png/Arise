@@ -1,6 +1,6 @@
 # Arise 0.4.0+9 — movement recognition preview
 
-**Status:** implementation on the separate `ci/arise-0.4.0-pose` candidate. CI compilation and hardware accuracy are pending. No clinical, injury prevention, safe form, automatic exercise recognition or sensor-verified reward claims.
+**Status (28 December 2026):** CI and side-by-side Android installation passed; initial device camera and uncertainty smoke tests passed. All three deliberate movement trials and the camera stop/background check were skipped; accuracy and lifecycle acceptance remain pending. No clinical, injury prevention, safe form, automatic exercise recognition or sensor-verified reward claims.
 
 ## Research and design
 
@@ -34,6 +34,27 @@ Recognition thresholds in `exercise_tracking.dart` are initial engineering heuri
 ### Automated checks
 
 CI on `ci/arise-0.4.0-pose`: locked dependencies, Flutter analyze, all Flutter tests including the synthetic tracker and selector tests, universal debug build, native Health Connect navigation regression task, version/package/ABI verification and ZIP/APK hashes. New fixture data is synthetic joint geometry only; no real image or person data. Last validated baseline: Android 0.3.5+8 build commit 9843120, CI run 51925964069, documentation commit e4eebc0. Do not overwrite those artifacts or source branch.
+
+### Recorded evidence — 28 December 2026
+
+- [CI run 52303342772](https://github.com/dashmilan37-png/Arise/actions/runs/52303342772), build commit `4b086808b84e07ed4c39bbf4ef9f956db2239e93`: locked dependency resolution, zero analyzer issues, 51 Flutter tests, universal debug APK, native Android navigation regression task and artifact upload all passed. Artifact ID `18053068759`; ZIP SHA-256 `80554124e05971c6beb4dddcdd7464188b7d471411b06d520effaaa045aed726`; embedded APK SHA-256 `659e8bfc3468cad4c777a10de0baf69c2537b36d181ddab8842da26e8c97dfcf`. Independently verified locally against the GitHub digest and the embedded APK checksum. Android ABI metadata: arm64-v8a, armeabi-v7a, x86_64.
+- User-provided installer output confirms distinct package `dev.monarchprotocol.monarch_protocol.sensorpreview040` version `0.4.0+9` installed and launched on Moto G73 5G/API 34. Original 0.2.0+2 and 0.3.0+3 through 0.3.5+8 package versions remained unchanged; the installer did not reset or uninstall them. No independent 0.4.0 ledger persistence/health regression was performed in this session.
+- Local acceptance CSV `Arise-0.4.0-Pose-20261228-191844-464.csv`, SHA-256 `569dff083208a34263a5caaf747b66099c6dfea3c4b5a3b59b0d03bd798d4354`. Only coarse test status and device API/version were collected, no images or health values. One ADB-confirmed pass, five tester-observed manual passes, four inconclusive skipped checks, zero observed failures; this is not a full UAT pass.
+
+| Check | Outcome |
+|---|---|
+| Device and version | PASS (ADB-confirmed in tester report) |
+| Camera starts | MANUAL PASS |
+| Absent/uncertain pose | MANUAL PASS |
+| Stillness | MANUAL PASS |
+| Interruption and reset | MANUAL PASS |
+| Gentle elbow bend | INCONCLUSIVE — skipped |
+| Wall push-up preview | INCONCLUSIVE — skipped |
+| Supported chair-rise preview | INCONCLUSIVE — skipped |
+| Camera stop/background | INCONCLUSIVE — skipped |
+| Profile change | MANUAL PASS |
+
+**Next gate:** verify camera shutdown/background without requiring exercise, then optional known-count trials for each accessible profile with consenting testers; record mismatches and skips, never force an angle or exercise. iOS build/device validation and the remaining 0.4.0 health, game, privacy and accessibility regression checks are pending. No source or APK change is implied by these documentation results.
 
 ### Controlled device protocol
 
